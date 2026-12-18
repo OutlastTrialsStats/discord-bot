@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.5.1](https://github.com/OutlastTrialsStats/discord-bot/compare/v1.5.0...v1.5.1) (2026-12-18)
+
+
+### Dependencies
+
+* **deps:** bump gradle-wrapper from 9.9.1 to 9.9.3 ([#94](https://github.com/OutlastTrialsStats/discord-bot/issues/94)) ([2f97247](https://github.com/OutlastTrialsStats/discord-bot/commit/2f9724793be980ad165e37c49efeb262aa69cbbf))
+* **deps:** bump gradle-wrapper from 9.9.3 to 9.9.4 ([#97](https://github.com/OutlastTrialsStats/discord-bot/issues/97)) ([ef6bb3d](https://github.com/OutlastTrialsStats/discord-bot/commit/ef6bb3db64ddad833ec3e69ee66e7040f0cd4b88))
+* **deps:** bump net.dv8tion:JDA from 6.7.0 to 6.8.0 ([#98](https://github.com/OutlastTrialsStats/discord-bot/issues/98)) ([cb678c2](https://github.com/OutlastTrialsStats/discord-bot/commit/cb678c2ba60014d93e388eef0f0451dedbb19cec))
+* **deps:** bump org.openapi.generator from 7.27.0 to 7.28.0 ([#93](https://github.com/OutlastTrialsStats/discord-bot/issues/93)) ([1b0af96](https://github.com/OutlastTrialsStats/discord-bot/commit/1b0af96330a8489ce02d907a16bd1bb8e9ef4fe1))
+* **deps:** bump org.springframework.boot from 4.1.2 to 4.2.0 ([#91](https://github.com/OutlastTrialsStats/discord-bot/issues/91)) ([c56c7de](https://github.com/OutlastTrialsStats/discord-bot/commit/c56c7def5b2b45e1b55dd755a3a88dd13026859f))
+
 ## [1.5.0](https://github.com/OutlastTrialsStats/discord-bot/compare/v1.4.1...v1.5.0) (2026-11-20)
 
 

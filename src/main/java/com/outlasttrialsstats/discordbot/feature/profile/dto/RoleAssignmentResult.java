@@ -13,10 +13,6 @@ public record RoleAssignmentResult(
         LOOKUP_FAILED
     }
 
-    public static RoleAssignmentResult notVerified() {
-        return new RoleAssignmentResult(Status.NOT_VERIFIED, List.of(), List.of());
-    }
-
     public static RoleAssignmentResult notVerified(List<String> removedRoles) {
         return new RoleAssignmentResult(Status.NOT_VERIFIED, List.of(), removedRoles);
     }

@@ -29,9 +29,9 @@ By default, admin commands need the **Manage Roles** permission. You can allow t
 
 | Area | What you can do |
 |---|---|
-| **Roles** | Pick a category to see its roles. **Add role** opens a form: enter the minimum value (Prestige, Level, Total Invasion Matches, Season Invasion Points) or pick the value (Reagent Rig, Invasion Ranking, Platform, Account Type), and optionally choose an existing role. Without a role the bot creates one. Remove roles with the menu below |
+| **Roles** | Pick a category to see its roles. **Add role** opens a form: enter the minimum value (Prestige, Level, Total Invasion Matches, Season Invasion Points) or pick the value (Reagent Rig, Invasion Ranking, Platform), and optionally choose an existing role. Without a role the bot creates one. Remove roles with the menu below |
 | **Community event** | See all progress messages and alert settings. **Post message**: choose the current event (switches automatically when a new event starts) or a specific event or counter, then pick the channel. **Alerts**: choose the alert channel, turn each alert type on or off, pick the role to ping and how early the pre-alert is sent (15 min, 1 h, 3 h). Remove progress messages or turn off alerts |
-| **Leaderboards** | See all auto-updating leaderboards (refreshed hourly). **Add leaderboard**: choose a group, a category, the number of pages (1-10) and the channel. Remove leaderboards with the menu |
+| **Leaderboards** | See all auto-updating leaderboards (refreshed every 6 hours by default). **Add leaderboard**: choose a group, a category, the number of pages (1-10) and the channel. Remove leaderboards with the menu |
 | **General** | Language (English, Deutsch), auto-nickname (verified members get their in-game name as nickname), public replies for `/leaderboard` and `/event`, sync all members, delete all roles the bot created |
 | **Messages** | Download all bot messages as a `.properties` file, upload an edited file, or reset to the defaults |
 | **Setup wizard** | Step-by-step setup for new servers: create roles for the selected categories, turn on auto-nicknames and pick a channel for the community event progress message and alerts. Every step can be skipped |
@@ -50,7 +50,7 @@ To remove a leaderboard, use the panel or simply delete its message in Discord. 
 
 | Group | Categories |
 |---|---|
-| Trials | Completed Trials, Failed Trials, Trials in Hours, Reagents Released, Deaths, Prestige, Stamps, Event Tokens, Extracted Intel |
+| Trials | Completed Trials, Failed Trials, Trials in Hours, Reagents Released, Deaths, Prestige, Extracted Intel |
 | Escalation | Escalation Highest Trial, Escalation Best Run (trial and time), Escalation Runs Completed, Escalation Trials Completed, Escalation Time Played |
 | Invasion | Invasion Points, Invasion Imposter Wins, Invasion Imposter Losses, Invasion Reagent Wins, Invasion Reagent Losses |
 | Minigames | Chess Wins, Chess Rating, Armwrestling Wins, Armwrestling Losses, Armwrestling Rating, Tennis Wins, Tennis Losses, Tennis Rating, Stroop Rating |

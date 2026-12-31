@@ -1,0 +1,333 @@
+paths:
+  /leaderboards/{category}:
+    get:
+      tags:
+        - Public
+      summary: Leaderboard of a statistic
+      operationId: getLeaderboard
+      security:
+        - ApiKeyAuth: []
+      parameters:
+        - name: category
+          in: path
+          required: true
+          schema:
+            $ref: './common.yml#/components/schemas/StatisticType'
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+          description: 25 entries per page
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Leaderboard'
+
+  /discord/users/{discordUserId}:
+    get:
+      tags:
+        - Public
+      summary: Player by Discord user ID
+      operationId: getDiscordUser
+      security:
+        - ApiKeyAuth: []
+      parameters:
+        - name: discordUserId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiscordUser'
+        '404':
+          description: No visible linked profile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /discord/users/batch:
+    post:
+      tags:
+        - Public
+      summary: Several players by Discord user ID
+      description: Up to 50 users at once, counts as one request. Users without a visible linked profile are left out.
+      operationId: getDiscordUsers
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DiscordUserBatch'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiscordUserList'
+
+  /community-events:
+    get:
+      tags:
+        - Public
+      summary: Community events
+      description: Does not count as a request.
+      operationId: getCommunityEvents
+      security:
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommunityEventList'
+
+components:
+  schemas:
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: string
+          example: PLAYER_NOT_FOUND
+        message:
+          type: string
+
+    DiscordUserBatch:
+      type: object
+      required:
+        - discordUserIds
+      properties:
+        discordUserIds:
+          type: array
+          items:
+            type: string
+          minItems: 1
+          maxItems: 50
+
+    DiscordUserList:
+      type: object
+      properties:
+        users:
+          type: array
+          items:
+            $ref: '#/components/schemas/DiscordUser'
+
+    DiscordUser:
+      type: object
+      properties:
+        discordUserId:
+          type: string
+        player:
+          $ref: '#/components/schemas/Player'
+        stats:
+          $ref: '#/components/schemas/PlayerStats'
+
+    Player:
+      type: object
+      properties:
+        profileId:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        platform:
+          $ref: './common.yml#/components/schemas/PlatformType'
+        level:
+          type: integer
+        prestigeLevel:
+          type: integer
+
+    PlayerStats:
+      type: object
+      properties:
+        rig:
+          $ref: '#/components/schemas/ActiveReagentSkillType'
+        invasion:
+          $ref: '#/components/schemas/PlayerInvasion'
+
+    PlayerInvasion:
+      type: object
+      properties:
+        points:
+          type: integer
+          description: Ranked points in the current season
+        ranking:
+          $ref: './common.yml#/components/schemas/InvasionRanking'
+        matchesPlayed:
+          type: integer
+          description: Matches over all seasons
+
+    ActiveReagentSkillType:
+      type: string
+      enum:
+        - STUN
+        - XRAY
+        - MINE
+        - DOOR_BLOCKER
+        - HACKER
+        - HEAL
+
+    Leaderboard:
+      type: object
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeaderboardEntry'
+        page:
+          type: integer
+        totalPages:
+          type: integer
+        totalEntries:
+          type: integer
+
+    LeaderboardEntry:
+      type: object
+      properties:
+        rank:
+          type: integer
+        profileId:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        value:
+          type: number
+          description: For ESCALATION_HIGHEST_TRIAL_REACHED_WITH_TIME this is the highest trial and timeSeconds the time of that run
+        timeSeconds:
+          type: integer
+          description: Only set for ESCALATION_HIGHEST_TRIAL_REACHED_WITH_TIME
+
+    CommunityEventList:
+      type: object
+      properties:
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/CommunityEvent'
+
+    CommunityEventType:
+      type: string
+      enum:
+        - EVENT
+        - COUNTER
+
+    CommunityEventArt:
+      type: object
+      description: Game asset names of the event artwork, resolved against the public game assets
+      properties:
+        background:
+          type: string
+        banner:
+          type: string
+        cover:
+          type: string
+        icon:
+          type: string
+        token:
+          type: string
+
+    CommunityEventMilestone:
+      type: object
+      required:
+        - amount
+        - reached
+      properties:
+        amount:
+          type: integer
+          format: int64
+        reward:
+          type: string
+        label:
+          type: string
+        image:
+          type: string
+          description: Game asset name
+        reached:
+          type: boolean
+        reachedAt:
+          type: string
+          format: date-time
+
+    CommunityEventStep:
+      type: object
+      required:
+        - amount
+      properties:
+        amount:
+          type: integer
+          format: int64
+        reachedAt:
+          type: string
+          format: date-time
+
+    CommunityEvent:
+      type: object
+      required:
+        - id
+        - name
+        - type
+        - active
+        - milestones
+        - art
+      properties:
+        id:
+          type: string
+          example: extract_escape_plan
+        name:
+          type: string
+          example: Escape the Facility
+        type:
+          $ref: '#/components/schemas/CommunityEventType'
+        active:
+          type: boolean
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+        currentValue:
+          type: number
+          format: double
+        sampledAt:
+          type: string
+          format: date-time
+        milestones:
+          type: array
+          items:
+            $ref: '#/components/schemas/CommunityEventMilestone'
+        nextMilestone:
+          type: integer
+          format: int64
+        ratePerHour:
+          type: number
+          format: double
+        etaNextMilestone:
+          type: string
+          format: date-time
+        step:
+          type: integer
+          format: int64
+        reachedSteps:
+          type: array
+          items:
+            $ref: '#/components/schemas/CommunityEventStep'
+        art:
+          $ref: '#/components/schemas/CommunityEventArt'

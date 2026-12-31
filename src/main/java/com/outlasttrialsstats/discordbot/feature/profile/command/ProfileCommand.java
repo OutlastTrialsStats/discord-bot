@@ -5,7 +5,11 @@ import com.outlasttrialsstats.discordbot.feature.profile.service.RoleAssignmentS
 import com.outlasttrialsstats.discordbot.shared.BotColors;
 import com.outlasttrialsstats.discordbot.shared.MessageService;
 import com.outlasttrialsstats.discordbot.shared.SiteLinks;
-import lombok.RequiredArgsConstructor;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.components.actionrow.ActionRow;
@@ -13,14 +17,31 @@ import net.dv8tion.jda.api.components.buttons.Button;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.MessageEmbed;
 import net.dv8tion.jda.api.events.interaction.command.SlashCommandInteractionEvent;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 @Component
-@RequiredArgsConstructor
 public class ProfileCommand {
+
+    static final Duration COOLDOWN = Duration.ofMinutes(10);
+    static final Duration UNLINKED_COOLDOWN = Duration.ofMinutes(1);
 
     private final RoleAssignmentService roleAssignmentService;
     private final MessageService messageService;
+    private final Clock clock;
+
+    private final Map<String, Instant> availableAtByMember = new ConcurrentHashMap<>();
+
+    @Autowired
+    public ProfileCommand(RoleAssignmentService roleAssignmentService, MessageService messageService) {
+        this(roleAssignmentService, messageService, Clock.systemUTC());
+    }
+
+    ProfileCommand(RoleAssignmentService roleAssignmentService, MessageService messageService, Clock clock) {
+        this.roleAssignmentService = roleAssignmentService;
+        this.messageService = messageService;
+        this.clock = clock;
+    }
 
     public void onProfileUpdate(SlashCommandInteractionEvent event) {
         String guildId = event.getGuild().getId();
@@ -34,7 +55,20 @@ public class ProfileCommand {
             return;
         }
 
+        Instant now = clock.instant();
+        availableAtByMember.values().removeIf(availableAt -> !availableAt.isAfter(now));
+        String cooldownKey = guildId + ":" + event.getMember().getId();
+        Instant availableAt = availableAtByMember.putIfAbsent(cooldownKey, now.plus(UNLINKED_COOLDOWN));
+        if (availableAt != null) {
+            hook.editOriginal(messageService.getMessage(guildId, "profile.cooldown",
+                    String.valueOf(availableAt.getEpochSecond()))).queue();
+            return;
+        }
+
         RoleAssignmentResult result = roleAssignmentService.assignRoles(guild, event.getMember());
+        if (result.verified()) {
+            availableAtByMember.put(cooldownKey, now.plus(COOLDOWN));
+        }
 
         if (result.isLookupFailed()) {
             hook.editOriginal(messageService.getMessage(guildId, "profile.backend_unavailable")).queue();

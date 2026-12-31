@@ -1,6 +1,6 @@
 package com.outlasttrialsstats.discordbot.feature.communityevent.alert;
 
-import com.outlasttrialsstats.backend.api.model.DiscordCommunityEvent;
+import com.outlasttrialsstats.backend.api.model.CommunityEvent;
 import com.outlasttrialsstats.discordbot.entity.CommunityAlertType;
 import com.outlasttrialsstats.discordbot.feature.communityevent.CommunityEvents;
 import java.time.Duration;
@@ -14,7 +14,7 @@ public final class CommunityAlertEvaluator {
     private CommunityAlertEvaluator() {
     }
 
-    public static Evaluation evaluate(DiscordCommunityEvent event, AlertProgress previous,
+    public static Evaluation evaluate(CommunityEvent event, AlertProgress previous,
                                       Map<CommunityAlertType, AlertRule> rules, Instant now) {
         int reached = CommunityEvents.highestReachedIndex(event);
         if (previous == null) {

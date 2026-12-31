@@ -18,9 +18,6 @@ public final class LeaderboardCategories {
     private static final Map<String, StatisticType> RENAMED = Map.of(
             "ESCALATION_PEAK", StatisticType.ESCALATION_HIGHEST_TRIAL_REACHED);
 
-    private static final long TRIAL_FACTOR = 4_194_304L;
-    private static final long TIME_OFFSET = 1_048_576L;
-
     private LeaderboardCategories() {
     }
 
@@ -70,21 +67,19 @@ public final class LeaderboardCategories {
                 .toList();
     }
 
-    public static String formatValue(StatisticType category, long value) {
+    public static String formatValue(StatisticType category, long value, Integer timeSeconds) {
         return switch (category) {
             case ESCALATION_TIME_PLAYED -> formatSeconds(value);
-            case ESCALATION_HIGHEST_TRIAL_REACHED_WITH_TIME -> formatEscalationRun(value);
+            case ESCALATION_HIGHEST_TRIAL_REACHED_WITH_TIME -> formatEscalationRun(value, timeSeconds);
             default -> String.format(Locale.ROOT, "%,d", value);
         };
     }
 
-    private static String formatEscalationRun(long value) {
-        if (value <= 0) {
+    private static String formatEscalationRun(long trial, Integer timeSeconds) {
+        if (trial <= 0) {
             return "-";
         }
-        long trial = value / TRIAL_FACTOR;
-        long seconds = TIME_OFFSET - (value % TRIAL_FACTOR);
-        return trial + " · " + formatSeconds(seconds);
+        return trial + " · " + formatSeconds(timeSeconds == null ? 0 : timeSeconds);
     }
 
     private static String formatSeconds(long seconds) {

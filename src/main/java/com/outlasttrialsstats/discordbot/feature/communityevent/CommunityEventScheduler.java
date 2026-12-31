@@ -1,7 +1,7 @@
 package com.outlasttrialsstats.discordbot.feature.communityevent;
 
 import com.outlasttrialsstats.backend.api.model.CommunityEventType;
-import com.outlasttrialsstats.backend.api.model.DiscordCommunityEvent;
+import com.outlasttrialsstats.backend.api.model.CommunityEvent;
 import com.outlasttrialsstats.discordbot.entity.CommunityAlertType;
 import com.outlasttrialsstats.discordbot.feature.communityevent.alert.AlertRule;
 import com.outlasttrialsstats.discordbot.feature.communityevent.alert.CommunityAlertEvaluator;
@@ -65,7 +65,7 @@ public class CommunityEventScheduler {
 
     @Scheduled(fixedDelay = 60, initialDelay = 30, timeUnit = TimeUnit.SECONDS)
     public void poll() {
-        Optional<List<DiscordCommunityEvent>> events = service.refreshEvents();
+        Optional<List<CommunityEvent>> events = service.refreshEvents();
         if (events.isEmpty()) {
             log.debug("No community event data, skipping update");
             return;
@@ -85,7 +85,7 @@ public class CommunityEventScheduler {
         processAllAlerts(events.get(), now);
     }
 
-    void updateMessage(CommunityEventBinding binding, List<DiscordCommunityEvent> events, Instant now) {
+    void updateMessage(CommunityEventBinding binding, List<CommunityEvent> events, Instant now) {
         StandardGuildMessageChannel channel = jda.getChannelById(StandardGuildMessageChannel.class,
                 binding.channelId());
         if (channel == null) {
@@ -101,12 +101,12 @@ public class CommunityEventScheduler {
             return;
         }
 
-        Optional<DiscordCommunityEvent> target = CommunityEvents.resolve(events, binding.eventId(), now);
+        Optional<CommunityEvent> target = CommunityEvents.resolve(events, binding.eventId(), now);
         if (target.isEmpty()) {
             log.debug("No community event to show for guild {}", binding.guildId());
             return;
         }
-        DiscordCommunityEvent event = target.get();
+        CommunityEvent event = target.get();
         if (!event.getId().equals(binding.shownEventId())) {
             switchEvent(channel, binding, event, events, now);
             return;
@@ -130,7 +130,7 @@ public class CommunityEventScheduler {
     }
 
     private void switchEvent(StandardGuildMessageChannel channel, CommunityEventBinding binding,
-                             DiscordCommunityEvent event, List<DiscordCommunityEvent> events, Instant now) {
+                             CommunityEvent event, List<CommunityEvent> events, Instant now) {
         CommunityEvents.find(events, binding.shownEventId()).ifPresent(previous -> channel
                 .editMessageEmbedsById(binding.messageId(),
                         embedFactory.buildProgressEmbed(binding.guildId(), previous, now))
@@ -144,7 +144,7 @@ public class CommunityEventScheduler {
                                 event.getId(), binding.guildId(), error.getMessage()));
     }
 
-    private void adoptSwitchedMessage(CommunityEventBinding binding, DiscordCommunityEvent event, Message message) {
+    private void adoptSwitchedMessage(CommunityEventBinding binding, CommunityEvent event, Message message) {
         boolean adopted = false;
         try {
             adopted = service.switchShownEvent(binding.messageId(), event.getId(),
@@ -170,13 +170,13 @@ public class CommunityEventScheduler {
         log.warn("Failed to update community event message {}: {}", binding.messageId(), error.getMessage());
     }
 
-    private static String significantState(DiscordCommunityEvent event, Instant now) {
+    private static String significantState(CommunityEvent event, Instant now) {
         return event.getId() + ":" + CommunityEvents.status(event, now) + ":"
                 + CommunityEvents.highestReachedIndex(event);
     }
 
-    private void processAllAlerts(List<DiscordCommunityEvent> events, Instant now) {
-        List<DiscordCommunityEvent> relevant = events.stream().filter(event -> isAlertRelevant(event, now)).toList();
+    private void processAllAlerts(List<CommunityEvent> events, Instant now) {
+        List<CommunityEvent> relevant = events.stream().filter(event -> isAlertRelevant(event, now)).toList();
         if (relevant.isEmpty()) {
             return;
         }
@@ -196,7 +196,7 @@ public class CommunityEventScheduler {
         });
     }
 
-    static boolean isAlertRelevant(DiscordCommunityEvent event, Instant now) {
+    static boolean isAlertRelevant(CommunityEvent event, Instant now) {
         if (event.getType() != CommunityEventType.EVENT || event.getCurrentValue() == null) {
             return false;
         }
@@ -207,7 +207,7 @@ public class CommunityEventScheduler {
         return endsAt != null && !endsAt.isAfter(now) && endsAt.plus(ALERT_GRACE_AFTER_END).isAfter(now);
     }
 
-    void processAlerts(String guildId, String channelId, List<DiscordCommunityEvent> events,
+    void processAlerts(String guildId, String channelId, List<CommunityEvent> events,
                        Map<CommunityAlertType, AlertRule> rules, Map<String, AlertProgress> progress, Instant now) {
         Guild guild = jda.getGuildById(guildId);
         if (guild == null) {
@@ -227,7 +227,7 @@ public class CommunityEventScheduler {
 
         Map<String, AlertProgress> changed = new HashMap<>();
         List<PendingAlert> pending = new ArrayList<>();
-        for (DiscordCommunityEvent event : events) {
+        for (CommunityEvent event : events) {
             Evaluation evaluation = CommunityAlertEvaluator.evaluate(event, progress.get(event.getId()), rules, now);
             if (evaluation.changed()) {
                 changed.put(event.getId(), evaluation.progress());
@@ -277,7 +277,7 @@ public class CommunityEventScheduler {
         }
     }
 
-    private record PendingAlert(DiscordCommunityEvent event, CommunityAlert alert) {
+    private record PendingAlert(CommunityEvent event, CommunityAlert alert) {
     }
 
     private record Rendered(String significant, String content, Instant at) {

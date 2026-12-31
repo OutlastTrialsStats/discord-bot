@@ -1,6 +1,6 @@
 package com.outlasttrialsstats.discordbot.feature.leaderboard.command;
 
-import com.outlasttrialsstats.backend.api.model.DiscordLeaderboardResponse;
+import com.outlasttrialsstats.backend.api.model.Leaderboard;
 import com.outlasttrialsstats.backend.api.model.StatisticType;
 import com.outlasttrialsstats.discordbot.entity.GuildServer;
 import com.outlasttrialsstats.discordbot.feature.leaderboard.LeaderboardCategories;
@@ -42,13 +42,13 @@ public class LeaderboardCommand {
         event.deferReply(ephemeral).queue();
         var hook = event.getHook();
 
-        Optional<DiscordLeaderboardResponse> response = leaderboardService.fetchLeaderboard(category, 1);
+        Optional<Leaderboard> response = leaderboardService.fetchLeaderboard(category, 1);
         if (response.isEmpty()) {
             hook.editOriginal(messageService.getMessage(guildId, "leaderboard.error")).queue();
             return;
         }
 
-        DiscordLeaderboardResponse data = response.get();
+        Leaderboard data = response.get();
         int totalPages = data.getTotalPages() != null ? data.getTotalPages() : 1;
         MessageEmbed embed = leaderboardService.buildLeaderboardEmbed(guildId, event.getGuild(), category, data, true, true, true);
 
@@ -87,14 +87,14 @@ public class LeaderboardCommand {
         event.deferEdit().queue();
         var hook = event.getHook();
 
-        Optional<DiscordLeaderboardResponse> response = leaderboardService.fetchLeaderboard(category, targetPage);
+        Optional<Leaderboard> response = leaderboardService.fetchLeaderboard(category, targetPage);
         if (response.isEmpty()) {
             hook.sendMessage(messageService.getMessage(guildId, "leaderboard.error"))
                     .setEphemeral(true).queue();
             return;
         }
 
-        DiscordLeaderboardResponse data = response.get();
+        Leaderboard data = response.get();
         int totalPages = data.getTotalPages() != null ? data.getTotalPages() : 1;
         MessageEmbed embed = leaderboardService.buildLeaderboardEmbed(guildId, guild, category, data, true, true, true);
 

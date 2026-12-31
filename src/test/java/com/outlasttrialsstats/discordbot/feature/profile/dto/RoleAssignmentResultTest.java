@@ -9,7 +9,7 @@ class RoleAssignmentResultTest {
 
     @Test
     void notVerified_returnsFalseVerified() {
-        var result = RoleAssignmentResult.notVerified();
+        var result = RoleAssignmentResult.notVerified(List.of());
 
         assertThat(result.verified()).isFalse();
         assertThat(result.addedRoles()).isEmpty();

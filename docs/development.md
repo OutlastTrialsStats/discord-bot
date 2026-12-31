@@ -18,6 +18,7 @@ Create a `.env` file in the project root:
 
 ```properties
 DISCORD_BOT_TOKEN=your-bot-token-here
+TOTSTATS_API_KEY=your-api-key-here
 ```
 
 ## 3. Run the bot

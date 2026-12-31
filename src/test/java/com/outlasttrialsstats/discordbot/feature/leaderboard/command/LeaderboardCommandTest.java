@@ -11,7 +11,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.outlasttrialsstats.backend.api.model.DiscordLeaderboardResponse;
+import com.outlasttrialsstats.backend.api.model.Leaderboard;
 import com.outlasttrialsstats.backend.api.model.StatisticType;
 import com.outlasttrialsstats.discordbot.entity.GuildServer;
 import com.outlasttrialsstats.discordbot.feature.leaderboard.service.LeaderboardService;
@@ -85,8 +85,8 @@ class LeaderboardCommandTest {
         return event;
     }
 
-    private static DiscordLeaderboardResponse response(int totalPages) {
-        var data = new DiscordLeaderboardResponse();
+    private static Leaderboard response(int totalPages) {
+        var data = new Leaderboard();
         data.setTotalPages(totalPages);
         return data;
     }

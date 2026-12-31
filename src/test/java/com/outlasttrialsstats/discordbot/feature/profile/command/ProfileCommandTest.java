@@ -9,6 +9,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -16,6 +17,9 @@ import com.outlasttrialsstats.discordbot.feature.profile.dto.RoleAssignmentResul
 import com.outlasttrialsstats.discordbot.feature.profile.service.RoleAssignmentService;
 import com.outlasttrialsstats.discordbot.shared.MessageService;
 import com.outlasttrialsstats.discordbot.shared.SiteLinks;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import net.dv8tion.jda.api.JDA;
 import net.dv8tion.jda.api.Permission;
@@ -41,6 +45,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class ProfileCommandTest {
 
     private static final String GUILD_ID = "guild-1";
+    private static final Instant NOW = Instant.parse("2027-01-01T12:00:00Z");
 
     @Mock
     private RoleAssignmentService roleAssignmentService;
@@ -61,13 +66,16 @@ class ProfileCommandTest {
     private Member member;
 
     @Mock
+    private Clock clock;
+
+    @Mock
     private InteractionHook hook;
 
     private ProfileCommand command;
 
     @BeforeEach
     void setUp() {
-        command = new ProfileCommand(roleAssignmentService, messageService);
+        command = new ProfileCommand(roleAssignmentService, messageService, clock);
 
         var jda = mock(JDA.class);
         when(event.getGuild()).thenReturn(guild);
@@ -79,6 +87,8 @@ class ProfileCommandTest {
         when(event.getHook()).thenReturn(hook);
         lenient().when(hook.editOriginal(anyString())).thenReturn(mock(WebhookMessageEditAction.class));
         lenient().when(event.getMember()).thenReturn(member);
+        lenient().when(member.getId()).thenReturn("member-1");
+        lenient().when(clock.instant()).thenReturn(NOW);
         lenient().when(messageService.getMessage(eq(GUILD_ID), anyString(), any(Object[].class)))
                 .thenAnswer(inv -> inv.getArgument(1));
     }
@@ -123,7 +133,7 @@ class ProfileCommandTest {
     @SuppressWarnings("unchecked")
     void onProfileUpdate_notVerified_showsOnboardingWithLinkButton() {
         when(selfMember.hasPermission(Permission.MANAGE_ROLES)).thenReturn(true);
-        when(roleAssignmentService.assignRoles(guild, member)).thenReturn(RoleAssignmentResult.notVerified());
+        when(roleAssignmentService.assignRoles(guild, member)).thenReturn(RoleAssignmentResult.notVerified(List.of()));
         WebhookMessageEditAction<Message> edit = mock(WebhookMessageEditAction.class, RETURNS_SELF);
         when(hook.editOriginalEmbeds(any(MessageEmbed.class))).thenReturn(edit);
 
@@ -151,5 +161,31 @@ class ProfileCommandTest {
         command.onProfileUpdate(event);
 
         verify(hook).editOriginal("profile.no_changes");
+    }
+
+    @Test
+    void onProfileUpdate_linkedMember_waitsTenMinutes() {
+        assertCooldown(RoleAssignmentResult.of(List.of(), List.of()), ProfileCommand.COOLDOWN);
+    }
+
+    @Test
+    void onProfileUpdate_lookupFailed_waitsOneMinute() {
+        assertCooldown(RoleAssignmentResult.lookupFailed(), ProfileCommand.UNLINKED_COOLDOWN);
+    }
+
+    private void assertCooldown(RoleAssignmentResult result, Duration cooldown) {
+        when(selfMember.hasPermission(Permission.MANAGE_ROLES)).thenReturn(true);
+        when(roleAssignmentService.assignRoles(guild, member)).thenReturn(result);
+
+        command.onProfileUpdate(event);
+        when(clock.instant()).thenReturn(NOW.plus(cooldown).minusSeconds(1));
+        command.onProfileUpdate(event);
+
+        verify(hook).editOriginal("profile.cooldown");
+        verify(roleAssignmentService, times(1)).assignRoles(guild, member);
+
+        when(clock.instant()).thenReturn(NOW.plus(cooldown));
+        command.onProfileUpdate(event);
+        verify(roleAssignmentService, times(2)).assignRoles(guild, member);
     }
 }

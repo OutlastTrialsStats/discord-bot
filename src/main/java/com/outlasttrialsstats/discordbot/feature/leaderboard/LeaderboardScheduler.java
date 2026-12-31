@@ -1,6 +1,6 @@
 package com.outlasttrialsstats.discordbot.feature.leaderboard;
 
-import com.outlasttrialsstats.backend.api.model.DiscordLeaderboardResponse;
+import com.outlasttrialsstats.backend.api.model.Leaderboard;
 import com.outlasttrialsstats.discordbot.feature.leaderboard.service.LeaderboardBinding;
 import com.outlasttrialsstats.discordbot.feature.leaderboard.service.LeaderboardService;
 import com.outlasttrialsstats.discordbot.shared.MessageCleanup;
@@ -58,7 +58,7 @@ public class LeaderboardScheduler {
         }
     }
 
-    @Scheduled(fixedRate = 1, timeUnit = TimeUnit.HOURS)
+    @Scheduled(fixedRateString = "${totstats.sync.leaderboards-interval}", initialDelayString = "10m")
     public void updateLeaderboards() {
         log.info("Starting scheduled leaderboard update");
 
@@ -113,7 +113,7 @@ public class LeaderboardScheduler {
                                                          Set<LeaderboardBinding> removedBindings) {
         CompletableFuture<?> edit;
         try {
-            Optional<DiscordLeaderboardResponse> response = leaderboardService
+            Optional<Leaderboard> response = leaderboardService
                     .fetchLeaderboard(binding.category(), page);
             if (response.isEmpty()) {
                 log.warn("Failed to fetch leaderboard page {} for guild {} category {}",

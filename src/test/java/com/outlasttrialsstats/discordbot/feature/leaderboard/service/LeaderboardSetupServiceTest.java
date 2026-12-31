@@ -14,7 +14,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.outlasttrialsstats.backend.api.model.DiscordLeaderboardResponse;
+import com.outlasttrialsstats.backend.api.model.Leaderboard;
 import com.outlasttrialsstats.backend.api.model.StatisticType;
 import com.outlasttrialsstats.discordbot.shared.MessageService;
 import java.util.List;
@@ -112,7 +112,7 @@ class LeaderboardSetupServiceTest {
     void create_postFails_deletesPartialPostsAndKeepsOldBinding() {
         allowChannel();
         MessageEmbed embed = mock(MessageEmbed.class);
-        DiscordLeaderboardResponse response = responseWithPages(2);
+        Leaderboard response = responseWithPages(2);
         when(leaderboardService.fetchLeaderboard(CATEGORY, 1)).thenReturn(Optional.of(response));
         when(leaderboardService.fetchLeaderboard(CATEGORY, 2)).thenReturn(Optional.of(response));
         when(leaderboardService.buildLeaderboardEmbed(eq(GUILD_ID), eq(guild), eq(CATEGORY), eq(response),
@@ -147,7 +147,7 @@ class LeaderboardSetupServiceTest {
     @Test
     void create_zeroTotalPages_stillPostsOnePage() {
         allowChannel();
-        DiscordLeaderboardResponse response = responseWithPages(0);
+        Leaderboard response = responseWithPages(0);
         when(leaderboardService.fetchLeaderboard(CATEGORY, 1)).thenReturn(Optional.of(response));
         MessageEmbed embed = mock(MessageEmbed.class);
         when(leaderboardService.buildLeaderboardEmbed(GUILD_ID, guild, CATEGORY, response, true, true, false))
@@ -190,7 +190,7 @@ class LeaderboardSetupServiceTest {
     }
 
     private void stubPages(int count) {
-        DiscordLeaderboardResponse response = responseWithPages(count);
+        Leaderboard response = responseWithPages(count);
         for (int page = 1; page <= count; page++) {
             when(leaderboardService.fetchLeaderboard(CATEGORY, page)).thenReturn(Optional.of(response));
             MessageEmbed embed = mock(MessageEmbed.class);
@@ -201,9 +201,9 @@ class LeaderboardSetupServiceTest {
         }
     }
 
-    private static DiscordLeaderboardResponse responseWithPages(int totalPages) {
-        DiscordLeaderboardResponse response = new DiscordLeaderboardResponse();
-        response.setResults(List.of());
+    private static Leaderboard responseWithPages(int totalPages) {
+        Leaderboard response = new Leaderboard();
+        response.setEntries(List.of());
         response.setTotalPages(totalPages);
         return response;
     }

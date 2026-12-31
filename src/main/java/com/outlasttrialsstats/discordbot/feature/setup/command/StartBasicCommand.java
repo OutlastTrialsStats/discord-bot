@@ -61,7 +61,6 @@ public class StartBasicCommand {
                 .addOption("Total Invasion Matches Roles", "total_invasion_matches", "Roles based on total invasion matches played (10+, 50+, 100+, ...)")
                 .addOption("Season Invasion Points Roles", "season_invasion_points", "Roles based on season invasion points (100+, 500+, 1000+, ...)")
                 .addOption("Platform Roles", "platform", "Roles based on gaming platform (Steam, PlayStation, ...)")
-                .addOption("Account Type Roles", "account_type", "Roles based on account type (Closed Beta, Early Access, ...)")
                 .addOption("Connected Account Role", "connected_account", "Role granted to members with a linked Outlast Trials Stats account")
                 .build();
 

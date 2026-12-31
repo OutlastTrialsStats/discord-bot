@@ -1,6 +1,6 @@
 package com.outlasttrialsstats.discordbot.feature.communityevent.service;
 
-import com.outlasttrialsstats.backend.api.model.DiscordCommunityEvent;
+import com.outlasttrialsstats.backend.api.model.CommunityEvent;
 import com.outlasttrialsstats.discordbot.entity.CommunityAlertType;
 import com.outlasttrialsstats.discordbot.entity.CommunityEventAlertConfig;
 import com.outlasttrialsstats.discordbot.entity.CommunityEventAlertRule;
@@ -54,13 +54,13 @@ public class CommunityEventService {
                 Clock.systemUTC());
     }
 
-    public Optional<List<DiscordCommunityEvent>> refreshEvents() {
-        Optional<List<DiscordCommunityEvent>> events = apiClient.getCommunityEvents();
+    public Optional<List<CommunityEvent>> refreshEvents() {
+        Optional<List<CommunityEvent>> events = apiClient.getCommunityEvents();
         events.ifPresent(list -> cachedEvents = new CachedEvents(List.copyOf(list), clock.instant()));
         return events;
     }
 
-    public Optional<List<DiscordCommunityEvent>> getEvents() {
+    public Optional<List<CommunityEvent>> getEvents() {
         CachedEvents cached = cachedEvents;
         if (cached != null && cached.fetchedAt().plus(EVENTS_MAX_AGE).isAfter(clock.instant())) {
             return Optional.of(cached.events());
@@ -68,7 +68,7 @@ public class CommunityEventService {
         return refreshEvents();
     }
 
-    public List<DiscordCommunityEvent> getCachedEvents() {
+    public List<CommunityEvent> getCachedEvents() {
         CachedEvents cached = cachedEvents;
         return cached == null ? List.of() : cached.events();
     }
@@ -256,6 +256,6 @@ public class CommunityEventService {
                 .toList());
     }
 
-    private record CachedEvents(List<DiscordCommunityEvent> events, Instant fetchedAt) {
+    private record CachedEvents(List<CommunityEvent> events, Instant fetchedAt) {
     }
 }

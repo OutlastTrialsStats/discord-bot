@@ -1,16 +1,22 @@
 package com.outlasttrialsstats.discordbot.feature.leaderboard.service;
 
-import com.outlasttrialsstats.backend.api.model.DiscordLeaderboardEntry;
-import com.outlasttrialsstats.backend.api.model.DiscordLeaderboardResponse;
+import com.outlasttrialsstats.backend.api.model.LeaderboardEntry;
+import com.outlasttrialsstats.backend.api.model.Leaderboard;
 import com.outlasttrialsstats.backend.api.model.StatisticType;
 import com.outlasttrialsstats.discordbot.entity.LeaderboardChannel;
 import com.outlasttrialsstats.discordbot.feature.leaderboard.LeaderboardCategories;
 import com.outlasttrialsstats.discordbot.repository.LeaderboardChannelRepository;
 import com.outlasttrialsstats.discordbot.shared.BotColors;
+import com.outlasttrialsstats.discordbot.shared.LinkedMembers;
 import com.outlasttrialsstats.discordbot.shared.MessageService;
 import com.outlasttrialsstats.discordbot.shared.SiteLinks;
 import com.outlasttrialsstats.discordbot.shared.TOTStatsApiClient;
 import java.time.Duration;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -19,7 +25,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.dv8tion.jda.api.EmbedBuilder;
 import net.dv8tion.jda.api.entities.Guild;
@@ -31,7 +36,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Slf4j
-@RequiredArgsConstructor
 public class LeaderboardService {
 
     static final int MEMBER_CHUNK_SIZE = 100;
@@ -39,16 +43,52 @@ public class LeaderboardService {
     private static final int MAX_NAME_CODE_POINTS = 20;
     private static final String TRUNCATION_FALLBACK = "\u2026";
 
+    static final Duration PAGE_MAX_AGE = Duration.ofMinutes(10);
+
     private final TOTStatsApiClient apiClient;
     private final LeaderboardChannelRepository leaderboardChannelRepository;
     private final MessageService messageService;
+    private final LinkedMembers linkedMembers;
+    private final Clock clock;
 
-    public Optional<DiscordLeaderboardResponse> fetchLeaderboard(StatisticType category, int page) {
-        return apiClient.getLeaderboard(category, page);
+    private final Map<PageKey, CachedPage> pages = new ConcurrentHashMap<>();
+
+    @Autowired
+    public LeaderboardService(TOTStatsApiClient apiClient, LeaderboardChannelRepository leaderboardChannelRepository,
+                              MessageService messageService, LinkedMembers linkedMembers) {
+        this(apiClient, leaderboardChannelRepository, messageService, linkedMembers, Clock.systemUTC());
+    }
+
+    LeaderboardService(TOTStatsApiClient apiClient, LeaderboardChannelRepository leaderboardChannelRepository,
+                       MessageService messageService, LinkedMembers linkedMembers, Clock clock) {
+        this.apiClient = apiClient;
+        this.leaderboardChannelRepository = leaderboardChannelRepository;
+        this.messageService = messageService;
+        this.linkedMembers = linkedMembers;
+        this.clock = clock;
+    }
+
+    public Optional<Leaderboard> fetchLeaderboard(StatisticType category, int page) {
+        Instant now = clock.instant();
+        pages.values().removeIf(cached -> !cached.fetchedAt().plus(PAGE_MAX_AGE).isAfter(now));
+        PageKey key = new PageKey(category, page);
+        CachedPage cached = pages.get(key);
+        if (cached != null) {
+            return Optional.of(cached.leaderboard());
+        }
+        Optional<Leaderboard> leaderboard = apiClient.getLeaderboard(category, page);
+        leaderboard.ifPresent(fetched -> pages.put(key, new CachedPage(fetched, now)));
+        return leaderboard;
+    }
+
+    private record PageKey(StatisticType category, int page) {
+    }
+
+    private record CachedPage(Leaderboard leaderboard, Instant fetchedAt) {
     }
 
     public MessageEmbed buildLeaderboardEmbed(String guildId, Guild guild, StatisticType category,
-                                               DiscordLeaderboardResponse response, boolean includeTitle,
+                                               Leaderboard response, boolean includeTitle,
                                                boolean includeFooter, boolean includeTotalEntries) {
         EmbedBuilder embed = new EmbedBuilder()
                 .setColor(BotColors.BRAND);
@@ -59,10 +99,10 @@ public class LeaderboardService {
         }
 
         if (includeFooter) {
-            Integer currentPage = response.getCurrentPage();
+            Integer currentPage = response.getPage();
             Integer totalPages = response.getTotalPages();
             if (includeTotalEntries) {
-                Integer totalResults = response.getTotalResults();
+                Integer totalResults = response.getTotalEntries();
                 embed.setFooter(messageService.getMessage(guildId, "leaderboard.footer",
                         currentPage != null ? currentPage : 1,
                         totalPages != null ? totalPages : 1,
@@ -74,18 +114,18 @@ public class LeaderboardService {
             }
         }
 
-        List<DiscordLeaderboardEntry> entries = response.getResults();
+        List<LeaderboardEntry> entries = response.getEntries();
         if (entries == null || entries.isEmpty()) {
             embed.setDescription(messageService.getMessage(guildId, "leaderboard.empty"));
         } else {
             int maxRankWidth = entries.stream()
-                    .mapToInt(e -> e.getRanking() != null ? String.valueOf(e.getRanking()).length() : 1)
+                    .mapToInt(e -> e.getRank() != null ? String.valueOf(e.getRank()).length() : 1)
                     .max().orElse(1);
 
             Set<String> guildMemberIds = resolveGuildMemberIds(guild, entries);
 
             List<String> lines = new ArrayList<>(entries.size());
-            for (DiscordLeaderboardEntry entry : entries) {
+            for (LeaderboardEntry entry : entries) {
                 lines.add(formatEntry(guildId, category, entry, guildMemberIds, maxRankWidth));
             }
             int budget = Math.min(MessageEmbed.DESCRIPTION_MAX_LENGTH,
@@ -132,13 +172,13 @@ public class LeaderboardService {
         return text.substring(0, end);
     }
 
-    private Set<String> resolveGuildMemberIds(Guild guild, List<DiscordLeaderboardEntry> entries) {
+    private Set<String> resolveGuildMemberIds(Guild guild, List<LeaderboardEntry> entries) {
         if (guild == null) {
             return Set.of();
         }
 
         Set<Long> requestedIds = new LinkedHashSet<>();
-        for (DiscordLeaderboardEntry entry : entries) {
+        for (LeaderboardEntry entry : entries) {
             String discordUserId = getDiscordUserId(entry);
             if (discordUserId != null) {
                 try {
@@ -177,11 +217,11 @@ public class LeaderboardService {
         return memberIds;
     }
 
-    private static String getDiscordUserId(DiscordLeaderboardEntry entry) {
-        return entry.getDiscordUserId();
+    private String getDiscordUserId(LeaderboardEntry entry) {
+        return linkedMembers.discordUserId(entry.getProfileId()).orElse(null);
     }
 
-    private String formatEntry(String guildId, StatisticType category, DiscordLeaderboardEntry entry,
+    private String formatEntry(String guildId, StatisticType category, LeaderboardEntry entry,
                                Set<String> guildMemberIds, int maxRankWidth) {
         String rawName = entry.getDisplayName() != null
                 ? entry.getDisplayName().replaceAll("[\\p{C}]", "").strip()
@@ -205,10 +245,10 @@ public class LeaderboardService {
             mention = " (<@" + discordUserId + ">)";
         }
 
-        int ranking = entry.getRanking() != null ? entry.getRanking() : 0;
-        long value = entry.getValue() != null ? entry.getValue() : 0L;
+        int ranking = entry.getRank() != null ? entry.getRank() : 0;
+        long value = entry.getValue() != null ? entry.getValue().longValue() : 0L;
         String rankPadding = " ".repeat(maxRankWidth - String.valueOf(ranking).length());
-        String formattedValue = LeaderboardCategories.formatValue(category, value);
+        String formattedValue = LeaderboardCategories.formatValue(category, value, entry.getTimeSeconds());
 
         return messageService.getMessage(guildId, "leaderboard.entry",
                 rankPadding, String.valueOf(ranking), displayName, mention, formattedValue) + "\n";

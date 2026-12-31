@@ -6,21 +6,28 @@ info:
     name: SuprexDE
     url: https://github.com/SuprexDE
 
+servers:
+  - url: https://outlasttrialsstats.com/api/public/v1
+
 tags:
-  - name: Discord
+  - name: Public
 
 security:
   - ApiKeyAuth: []
 
 paths:
-  # Discord Bot endpoints
-  /api/discord/leaderboard:
-    $ref: './discord.yml#/paths/~1discord~1leaderboard'
-  /api/discord/profiles:
-    $ref: './discord.yml#/paths/~1discord~1profiles'
-  /api/discord/verifications/recent:
-    $ref: './discord.yml#/paths/~1discord~1verifications~1recent'
-  /api/discord/profile/{discordUserId}:
-    $ref: './discord.yml#/paths/~1discord~1profile~1{discordUserId}'
-  /api/discord/community-events:
-    $ref: './discord.yml#/paths/~1discord~1community-events'
+  /leaderboards/{category}:
+    $ref: './public-api.yml#/paths/~1leaderboards~1{category}'
+  /discord/users/{discordUserId}:
+    $ref: './public-api.yml#/paths/~1discord~1users~1{discordUserId}'
+  /discord/users/batch:
+    $ref: './public-api.yml#/paths/~1discord~1users~1batch'
+  /community-events:
+    $ref: './public-api.yml#/paths/~1community-events'
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key

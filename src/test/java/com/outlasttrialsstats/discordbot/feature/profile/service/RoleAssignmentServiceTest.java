@@ -11,7 +11,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.outlasttrialsstats.backend.api.model.ActiveReagentSkillType;
-import com.outlasttrialsstats.backend.api.model.DiscordProfileResponse;
 import com.outlasttrialsstats.discordbot.entity.EnumRoleMapping;
 import com.outlasttrialsstats.discordbot.entity.GuildServer;
 import com.outlasttrialsstats.discordbot.entity.RankedRoleMapping;
@@ -19,9 +18,12 @@ import com.outlasttrialsstats.discordbot.feature.setup.RoleCategory;
 import com.outlasttrialsstats.discordbot.feature.setup.service.RoleMappingService;
 import com.outlasttrialsstats.discordbot.feature.setup.service.RoleMappingService.MappedRole;
 import com.outlasttrialsstats.discordbot.repository.GuildServerRepository;
+import com.outlasttrialsstats.discordbot.shared.LinkedMembers;
+import com.outlasttrialsstats.discordbot.shared.LinkedProfile;
 import com.outlasttrialsstats.discordbot.shared.ProfileLookup;
 import com.outlasttrialsstats.discordbot.shared.TOTStatsApiClient;
 import java.util.List;
+import java.util.UUID;
 import java.util.Optional;
 import net.dv8tion.jda.api.Permission;
 import net.dv8tion.jda.api.entities.Guild;
@@ -34,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
@@ -48,6 +51,9 @@ class RoleAssignmentServiceTest {
     @Mock
     private GuildServerRepository guildServerRepository;
 
+    @Spy
+    private LinkedMembers linkedMembers;
+
     @InjectMocks
     private RoleAssignmentService roleAssignmentService;
 
@@ -59,6 +65,7 @@ class RoleAssignmentServiceTest {
 
     private static final String GUILD_ID = "guild-1";
     private static final String MEMBER_ID = "member-1";
+    private static final UUID PROFILE_ID = UUID.randomUUID();
 
     @BeforeEach
     void setUp() {
@@ -270,14 +277,11 @@ class RoleAssignmentServiceTest {
         verify(roleMappingService, never()).getRankedMappings(any(), any());
         verify(roleMappingService, never()).getEnumMappings(GUILD_ID, RoleCategory.REAGENT_RIG);
         verify(roleMappingService, never()).getEnumMappings(GUILD_ID, RoleCategory.PLATFORM);
-        verify(roleMappingService, never()).getEnumMappings(GUILD_ID, RoleCategory.ACCOUNT_TYPE);
     }
 
     @Test
     void assignRolesFromProfile_partialProfile_onlySyncsAvailableCategories() {
-        var profile = new DiscordProfileResponse();
-        profile.setPrestigeLevel(10);
-        profile.setLevel(50);
+        var profile = LinkedProfile.builder().prestigeLevel(10).level(50).build();
 
         var prestigeMapping = new RankedRoleMapping(GUILD_ID, RoleCategory.PRESTIGE, 5, "role-prestige");
         when(roleMappingService.getRankedMappings(GUILD_ID, RoleCategory.PRESTIGE))
@@ -308,13 +312,12 @@ class RoleAssignmentServiceTest {
         verify(roleMappingService, never()).getRankedMappings(GUILD_ID, RoleCategory.SEASON_INVASION_POINTS);
         verify(roleMappingService, never()).getEnumMappings(GUILD_ID, RoleCategory.REAGENT_RIG);
         verify(roleMappingService, never()).getEnumMappings(GUILD_ID, RoleCategory.PLATFORM);
-        verify(roleMappingService, never()).getEnumMappings(GUILD_ID, RoleCategory.ACCOUNT_TYPE);
     }
 
     @Test
     void assignRoles_autoNicknameEnabled_updatesNickname() {
         var profile = createProfile(0, 0, 0, null);
-        profile.setDisplayName("GamePlayer123");
+        profile = profile.toBuilder().displayName("GamePlayer123").build();
         stubProfileWithEmptyMappings(profile);
 
         var server = new GuildServer(GUILD_ID);
@@ -337,7 +340,7 @@ class RoleAssignmentServiceTest {
         // 40 emoji (surrogate pairs): truncation must not split a code point
         String emoji = new String(Character.toChars(0x1F600));
         var profile = createProfile(0, 0, 0, null);
-        profile.setDisplayName(emoji.repeat(40));
+        profile = profile.toBuilder().displayName(emoji.repeat(40)).build();
         stubProfileWithEmptyMappings(profile);
         enableAutoNickname();
         when(member.getEffectiveName()).thenReturn("OldNickname");
@@ -353,7 +356,7 @@ class RoleAssignmentServiceTest {
     @Test
     void assignRoles_autoNicknameBlankName_doesNotModify() {
         var profile = createProfile(0, 0, 0, null);
-        profile.setDisplayName("   ");
+        profile = profile.toBuilder().displayName("   ").build();
         stubProfileWithEmptyMappings(profile);
 
         roleAssignmentService.assignRoles(guild, member);
@@ -365,7 +368,7 @@ class RoleAssignmentServiceTest {
     @Test
     void assignRoles_autoNicknameGuildOwner_doesNotModify() {
         var profile = createProfile(0, 0, 0, null);
-        profile.setDisplayName("GamePlayer123");
+        profile = profile.toBuilder().displayName("GamePlayer123").build();
         stubProfileWithEmptyMappings(profile);
         enableAutoNickname();
         when(member.getEffectiveName()).thenReturn("OldNickname");
@@ -379,7 +382,7 @@ class RoleAssignmentServiceTest {
     @Test
     void assignRoles_autoNicknameMissingPermission_doesNotModify() {
         var profile = createProfile(0, 0, 0, null);
-        profile.setDisplayName("GamePlayer123");
+        profile = profile.toBuilder().displayName("GamePlayer123").build();
         stubProfileWithEmptyMappings(profile);
         enableAutoNickname();
         when(member.getEffectiveName()).thenReturn("OldNickname");
@@ -393,7 +396,7 @@ class RoleAssignmentServiceTest {
     @Test
     void assignRoles_autoNicknameMemberAboveBot_doesNotModify() {
         var profile = createProfile(0, 0, 0, null);
-        profile.setDisplayName("GamePlayer123");
+        profile = profile.toBuilder().displayName("GamePlayer123").build();
         stubProfileWithEmptyMappings(profile);
         enableAutoNickname();
         when(member.getEffectiveName()).thenReturn("OldNickname");
@@ -407,7 +410,7 @@ class RoleAssignmentServiceTest {
     @Test
     void assignRoles_autoNicknameModifyThrows_stillReturnsResult() {
         var profile = createProfile(0, 0, 0, null);
-        profile.setDisplayName("GamePlayer123");
+        profile = profile.toBuilder().displayName("GamePlayer123").build();
         stubProfileWithEmptyMappings(profile);
         enableAutoNickname();
         when(member.getEffectiveName()).thenReturn("OldNickname");
@@ -444,7 +447,7 @@ class RoleAssignmentServiceTest {
     @Test
     void assignRoles_autoNicknameDisabled_doesNotUpdateNickname() {
         var profile = createProfile(0, 0, 0, null);
-        profile.setDisplayName("GamePlayer123");
+        profile = profile.toBuilder().displayName("GamePlayer123").build();
         stubProfileWithEmptyMappings(profile);
 
         var server = new GuildServer(GUILD_ID);
@@ -459,7 +462,7 @@ class RoleAssignmentServiceTest {
     @Test
     void assignRoles_nicknameAlreadyCorrect_doesNotModify() {
         var profile = createProfile(0, 0, 0, null);
-        profile.setDisplayName("GamePlayer123");
+        profile = profile.toBuilder().displayName("GamePlayer123").build();
         stubProfileWithEmptyMappings(profile);
 
         when(member.getEffectiveName()).thenReturn("GamePlayer123");
@@ -473,7 +476,7 @@ class RoleAssignmentServiceTest {
     @Test
     void assignRoles_noGuildServerEntry_doesNotUpdateNickname() {
         var profile = createProfile(0, 0, 0, null);
-        profile.setDisplayName("GamePlayer123");
+        profile = profile.toBuilder().displayName("GamePlayer123").build();
         stubProfileWithEmptyMappings(profile);
 
         when(guildServerRepository.findById(GUILD_ID)).thenReturn(Optional.empty());
@@ -483,7 +486,7 @@ class RoleAssignmentServiceTest {
         verify(guild, never()).modifyNickname(any(), any());
     }
 
-    private void stubProfileWithEmptyMappings(DiscordProfileResponse profile) {
+    private void stubProfileWithEmptyMappings(LinkedProfile profile) {
         when(statsApiClient.getProfile(MEMBER_ID)).thenReturn(new ProfileLookup.Found(profile));
         lenient().when(roleMappingService.getRankedMappings(eq(GUILD_ID), any())).thenReturn(List.of());
         lenient().when(roleMappingService.getEnumMappings(eq(GUILD_ID), any())).thenReturn(List.of());
@@ -497,17 +500,15 @@ class RoleAssignmentServiceTest {
         when(guild.removeRoleFromMember(member, role)).thenReturn(mock());
     }
 
-    private DiscordProfileResponse createProfile(Integer prestige, Integer level,
+    private LinkedProfile createProfile(Integer prestige, Integer level,
                                                  Integer totalInvasionMatches, ActiveReagentSkillType skill) {
-        var profile = new DiscordProfileResponse();
-        profile.setPrestigeLevel(prestige);
-        profile.setLevel(level);
-        profile.setInvasionRanking(null);
-        profile.setTotalInvasionMatchesPlayed(totalInvasionMatches);
-        profile.setActiveReagentSkill(skill);
-        profile.setPlatformType(null);
-        profile.setAccountCreationType(null);
-        return profile;
+        return LinkedProfile.builder()
+                .profileId(PROFILE_ID)
+                .prestigeLevel(prestige)
+                .level(level)
+                .invasionMatchesPlayed(totalInvasionMatches)
+                .rig(skill)
+                .build();
     }
 
     private RankedRoleMapping rankedMapping(int minRank, String roleId) {

@@ -3,6 +3,7 @@ package com.outlasttrialsstats.discordbot.feature.setup.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
@@ -15,7 +16,6 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.outlasttrialsstats.backend.api.model.AccountCreationType;
 import com.outlasttrialsstats.discordbot.feature.setup.RoleCategory;
 import com.outlasttrialsstats.discordbot.feature.setup.RoleConfig;
 import java.awt.Color;
@@ -150,7 +150,7 @@ class BasicSetupServiceTest {
         when(roleAction.setHoisted(false)).thenReturn(roleAction);
         when(roleAction.setPermissions(EnumSet.noneOf(Permission.class))).thenReturn(roleAction);
 
-        basicSetupService.setupRoles(guild, Set.of(RoleCategory.ACCOUNT_TYPE), onComplete, onNoChanges);
+        basicSetupService.setupRoles(guild, Set.of(RoleCategory.LEVEL), onComplete, onNoChanges);
 
         verify(roleAction, atLeastOnce()).queue(callbackCaptor.capture(), failureCaptor.capture());
 
@@ -164,8 +164,8 @@ class BasicSetupServiceTest {
         assertThat(resultCaptor.getValue().createdRoles()).hasSize(callbacks.size());
         assertThat(resultCaptor.getValue().failedRoles()).isEmpty();
         for (int i = 0; i < callbacks.size(); i++) {
-            verify(roleMappingService).saveEnumMapping(
-                    eq(GUILD_ID), eq(RoleCategory.ACCOUNT_TYPE), anyString(), eq("created-" + i), eq(true));
+            verify(roleMappingService).saveRankedMapping(
+                    eq(GUILD_ID), eq(RoleCategory.LEVEL), anyInt(), eq("created-" + i), eq(true));
         }
     }
 
@@ -214,7 +214,7 @@ class BasicSetupServiceTest {
         when(guild.getRoles()).thenReturn(List.of());
         RoleAction roleAction = stubRoleAction();
 
-        basicSetupService.setupRoles(guild, Set.of(RoleCategory.ACCOUNT_TYPE), onComplete, onNoChanges);
+        basicSetupService.setupRoles(guild, Set.of(RoleCategory.LEVEL), onComplete, onNoChanges);
 
         verify(roleAction, atLeastOnce()).queue(callbackCaptor.capture(), failureCaptor.capture());
         List<Consumer<Role>> callbacks = callbackCaptor.getAllValues();
@@ -243,13 +243,10 @@ class BasicSetupServiceTest {
             return null;
         }).when(roleAction).queue(any(), any());
 
-        basicSetupService.setupRoles(guild, Set.of(RoleCategory.ACCOUNT_TYPE), onComplete, onNoChanges);
+        basicSetupService.setupRoles(guild, Set.of(RoleCategory.LEVEL), onComplete, onNoChanges);
 
         verify(onComplete, times(1)).accept(resultCaptor.capture());
-        int expectedRoles = (int) Arrays.stream(AccountCreationType.values())
-                .filter(t -> RoleConfig.ACCOUNT_TYPE_NAMES.get(t) != null)
-                .count();
-        assertThat(resultCaptor.getValue().createdRoles()).hasSize(expectedRoles);
+        assertThat(resultCaptor.getValue().createdRoles()).hasSize(RoleConfig.LEVEL_THRESHOLDS.length);
     }
 
     @Test

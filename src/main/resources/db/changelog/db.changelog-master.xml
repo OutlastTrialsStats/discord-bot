@@ -16,5 +16,6 @@
     <include file="db/changelog/changes/009-rename-escalation-peak.xml"/>
     <include file="db/changelog/changes/010-multiple-community-event-messages.xml"/>
     <include file="db/changelog/changes/011-add-invite-url-and-bot-present.xml"/>
+    <include file="db/changelog/changes/012-remove-unavailable-categories.xml"/>
 
 </databaseChangeLog>

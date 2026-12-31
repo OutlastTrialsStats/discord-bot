@@ -1,6 +1,6 @@
 package com.outlasttrialsstats.discordbot.feature.communityevent;
 
-import com.outlasttrialsstats.backend.api.model.DiscordCommunityEvent;
+import com.outlasttrialsstats.backend.api.model.CommunityEvent;
 import com.outlasttrialsstats.discordbot.feature.communityevent.service.CommunityEventBinding;
 import com.outlasttrialsstats.discordbot.feature.communityevent.service.CommunityEventService;
 import com.outlasttrialsstats.discordbot.shared.MessageCleanup;
@@ -34,13 +34,13 @@ public class CommunityEventMessagePublisher {
 
     public Outcome publish(Guild guild, StandardGuildMessageChannel channel, String eventId) {
         String guildId = guild.getId();
-        Optional<List<DiscordCommunityEvent>> events = service.getEvents();
+        Optional<List<CommunityEvent>> events = service.getEvents();
         if (events.isEmpty()) {
             return new Outcome.FetchFailed();
         }
 
         Instant now = Instant.now();
-        Optional<DiscordCommunityEvent> shown = CommunityEvents.resolve(events.get(), eventId, now);
+        Optional<CommunityEvent> shown = CommunityEvents.resolve(events.get(), eventId, now);
         if (shown.isEmpty()) {
             return eventId == null ? new Outcome.NoCurrentEvent() : new Outcome.UnknownEvent(eventId);
         }

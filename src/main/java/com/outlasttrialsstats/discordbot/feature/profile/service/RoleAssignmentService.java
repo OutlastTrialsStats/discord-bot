@@ -1,6 +1,5 @@
 package com.outlasttrialsstats.discordbot.feature.profile.service;
 
-import com.outlasttrialsstats.backend.api.model.DiscordProfileResponse;
 import com.outlasttrialsstats.discordbot.entity.EnumRoleMapping;
 import com.outlasttrialsstats.discordbot.entity.GuildServer;
 import com.outlasttrialsstats.discordbot.entity.RankedRoleMapping;
@@ -10,6 +9,8 @@ import com.outlasttrialsstats.discordbot.feature.setup.RoleConfig;
 import com.outlasttrialsstats.discordbot.feature.setup.service.RoleMappingService;
 import com.outlasttrialsstats.discordbot.feature.setup.service.RoleMappingService.MappedRole;
 import com.outlasttrialsstats.discordbot.repository.GuildServerRepository;
+import com.outlasttrialsstats.discordbot.shared.LinkedMembers;
+import com.outlasttrialsstats.discordbot.shared.LinkedProfile;
 import com.outlasttrialsstats.discordbot.shared.ProfileLookup;
 import com.outlasttrialsstats.discordbot.shared.TOTStatsApiClient;
 import lombok.RequiredArgsConstructor;
@@ -34,12 +35,20 @@ public class RoleAssignmentService {
     private final TOTStatsApiClient statsApiClient;
     private final RoleMappingService roleMappingService;
     private final GuildServerRepository guildServerRepository;
+    private final LinkedMembers linkedMembers;
 
     public RoleAssignmentResult assignRoles(Guild guild, Member member) {
+        return assignRoles(guild, member, statsApiClient.getProfile(member.getId()));
+    }
+
+    public RoleAssignmentResult assignRoles(Guild guild, Member member, ProfileLookup lookup) {
         log.debug("Assigning roles for member {} in guild {}", member.getId(), guild.getId());
 
-        return switch (statsApiClient.getProfile(member.getId())) {
-            case ProfileLookup.Found(var profile) -> assignRolesFromProfile(guild, member, profile);
+        return switch (lookup) {
+            case ProfileLookup.Found(var profile) -> {
+                linkedMembers.linked(member.getId(), profile.profileId());
+                yield assignRolesFromProfile(guild, member, profile);
+            }
             case ProfileLookup.NotLinked() -> {
                 log.debug("Member {} is not linked, removing bot-managed roles", member.getId());
                 yield cleanupUnverifiedMember(guild, member);
@@ -58,6 +67,7 @@ public class RoleAssignmentService {
 
     public RoleAssignmentResult cleanupUnverifiedMember(Guild guild, Member member,
                                                         Collection<String> mappedRoleIds) {
+        linkedMembers.unlinked(member.getId());
         List<String> removedRoles = new ArrayList<>();
         syncRoles(guild, member, mappedRoleIds, Set.of(), new ArrayList<>(), removedRoles);
 
@@ -74,66 +84,59 @@ public class RoleAssignmentService {
                 .toList();
     }
 
-    public RoleAssignmentResult assignRolesFromProfile(Guild guild, Member member, DiscordProfileResponse profile) {
+    public RoleAssignmentResult assignRolesFromProfile(Guild guild, Member member, LinkedProfile profile) {
         String guildId = guild.getId();
         log.debug("Profile data for member {} in guild {}: {}", member.getId(), guildId, profile);
         List<String> addedRoles = new ArrayList<>();
         List<String> removedRoles = new ArrayList<>();
 
-        if (profile.getPrestigeLevel() != null) {
+        if (profile.prestigeLevel() != null) {
             assignRankedRole(guild, member, guildId, RoleCategory.PRESTIGE,
-                    profile.getPrestigeLevel(), addedRoles, removedRoles);
+                    profile.prestigeLevel(), addedRoles, removedRoles);
         } else {
             log.debug("Member {}: skipping PRESTIGE — value is null", member.getId());
         }
 
-        if (profile.getLevel() != null) {
+        if (profile.level() != null) {
             assignRankedRole(guild, member, guildId, RoleCategory.LEVEL,
-                    profile.getLevel(), addedRoles, removedRoles);
+                    profile.level(), addedRoles, removedRoles);
         } else {
             log.debug("Member {}: skipping LEVEL — value is null", member.getId());
         }
 
-        if (profile.getInvasionRanking() != null) {
+        if (profile.invasionRanking() != null) {
             assignRankedRole(guild, member, guildId, RoleCategory.INVASION_RANKING,
-                    profile.getInvasionRanking().ordinal(), addedRoles, removedRoles);
+                    profile.invasionRanking().ordinal(), addedRoles, removedRoles);
         } else {
             log.debug("Member {}: skipping INVASION_RANKING — value is null", member.getId());
         }
 
-        if (profile.getTotalInvasionMatchesPlayed() != null) {
+        if (profile.invasionMatchesPlayed() != null) {
             assignRankedRole(guild, member, guildId, RoleCategory.TOTAL_INVASION_MATCHES,
-                    profile.getTotalInvasionMatchesPlayed(), addedRoles, removedRoles);
+                    profile.invasionMatchesPlayed(), addedRoles, removedRoles);
         } else {
             log.debug("Member {}: skipping TOTAL_INVASION_MATCHES — value is null", member.getId());
         }
 
-        if (profile.getSeasonTotalInvasionPoints() != null) {
+        if (profile.invasionPoints() != null) {
             assignRankedRole(guild, member, guildId, RoleCategory.SEASON_INVASION_POINTS,
-                    profile.getSeasonTotalInvasionPoints(), addedRoles, removedRoles);
+                    profile.invasionPoints(), addedRoles, removedRoles);
         } else {
             log.debug("Member {}: skipping SEASON_INVASION_POINTS — value is null", member.getId());
         }
 
-        if (profile.getActiveReagentSkill() != null) {
+        if (profile.rig() != null) {
             assignEnumRole(guild, member, guildId, RoleCategory.REAGENT_RIG,
-                    profile.getActiveReagentSkill().getValue(), addedRoles, removedRoles);
+                    profile.rig().getValue(), addedRoles, removedRoles);
         } else {
             log.debug("Member {}: skipping REAGENT_RIG — value is null", member.getId());
         }
 
-        if (profile.getPlatformType() != null) {
+        if (profile.platform() != null) {
             assignEnumRole(guild, member, guildId, RoleCategory.PLATFORM,
-                    profile.getPlatformType().getValue(), addedRoles, removedRoles);
+                    profile.platform().getValue(), addedRoles, removedRoles);
         } else {
             log.debug("Member {}: skipping PLATFORM — value is null", member.getId());
-        }
-
-        if (profile.getAccountCreationType() != null) {
-            assignEnumRole(guild, member, guildId, RoleCategory.ACCOUNT_TYPE,
-                    profile.getAccountCreationType().getValue(), addedRoles, removedRoles);
-        } else {
-            log.debug("Member {}: skipping ACCOUNT_TYPE — value is null", member.getId());
         }
 
         assignEnumRole(guild, member, guildId, RoleCategory.CONNECTED_ACCOUNT,
@@ -149,8 +152,8 @@ public class RoleAssignmentService {
         return RoleAssignmentResult.of(addedRoles, removedRoles);
     }
 
-    private void updateNicknameIfEnabled(Guild guild, Member member, DiscordProfileResponse profile) {
-        String nickname = toNickname(profile.getDisplayName());
+    private void updateNicknameIfEnabled(Guild guild, Member member, LinkedProfile profile) {
+        String nickname = toNickname(profile.displayName());
         if (nickname == null) return;
 
         if (nickname.equals(member.getEffectiveName())) return;

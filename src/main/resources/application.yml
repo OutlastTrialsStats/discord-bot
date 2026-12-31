@@ -23,7 +23,7 @@ spring:
   task:
     scheduling:
       pool:
-        size: 2
+        size: 4
 
 logging:
   level:
@@ -35,4 +35,9 @@ discord:
 
 totstats:
   api:
-    base-url: https://outlasttrialsstats.com
+    base-url: https://outlasttrialsstats.com/api/public/v1
+    key: ${TOTSTATS_API_KEY:}
+  sync:
+    roles-interval: ${ROLE_SYNC_INTERVAL:12h}
+    leaderboards-interval: ${LEADERBOARD_INTERVAL:6h}
+    new-links-interval: ${NEW_LINK_INTERVAL:false}

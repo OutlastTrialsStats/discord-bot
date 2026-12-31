@@ -3,7 +3,7 @@ package com.outlasttrialsstats.discordbot.feature.communityevent;
 import com.outlasttrialsstats.backend.api.model.CommunityEventArt;
 import com.outlasttrialsstats.backend.api.model.CommunityEventMilestone;
 import com.outlasttrialsstats.backend.api.model.CommunityEventType;
-import com.outlasttrialsstats.backend.api.model.DiscordCommunityEvent;
+import com.outlasttrialsstats.backend.api.model.CommunityEvent;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -16,15 +16,14 @@ public final class CommunityEventTestData {
     private CommunityEventTestData() {
     }
 
-    public static DiscordCommunityEvent liveEvent(String id, double value, Instant eta) {
+    public static CommunityEvent liveEvent(String id, double value, Instant eta) {
         List<CommunityEventMilestone> milestones = new ArrayList<>();
         for (int i = 0; i < AMOUNTS.length; i++) {
             milestones.add(new CommunityEventMilestone()
-                    .index(i)
                     .amount(AMOUNTS[i])
                     .reached(value >= AMOUNTS[i]));
         }
-        return new DiscordCommunityEvent()
+        return new CommunityEvent()
                 .id(id)
                 .name("Event " + id)
                 .type(CommunityEventType.EVENT)

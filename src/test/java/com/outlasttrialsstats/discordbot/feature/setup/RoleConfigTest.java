@@ -2,13 +2,9 @@ package com.outlasttrialsstats.discordbot.feature.setup;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.outlasttrialsstats.backend.api.model.AccountCreationType;
 import com.outlasttrialsstats.backend.api.model.ActiveReagentSkillType;
 import com.outlasttrialsstats.backend.api.model.InvasionRanking;
 import com.outlasttrialsstats.backend.api.model.PlatformType;
-import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 class RoleConfigTest {
@@ -58,20 +54,6 @@ class RoleConfigTest {
     void platformColors_matchesPlatformNamesKeys() {
         assertThat(RoleConfig.PLATFORM_COLORS.keySet())
                 .containsExactlyInAnyOrderElementsOf(RoleConfig.PLATFORM_NAMES.keySet());
-    }
-
-    private static final Set<AccountCreationType> IGNORED_ACCOUNT_TYPES = Set.of(
-            AccountCreationType.NORMAL_USER
-    );
-
-    @Test
-    void accountTypeNames_andIgnoredAccountTypes_coverAllEnumValues() {
-        Set<AccountCreationType> covered = Stream.concat(
-                RoleConfig.ACCOUNT_TYPE_NAMES.keySet().stream(),
-                IGNORED_ACCOUNT_TYPES.stream()
-        ).collect(Collectors.toSet());
-
-        assertThat(covered).containsExactlyInAnyOrder(AccountCreationType.values());
     }
 
     @Test

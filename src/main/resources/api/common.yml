@@ -24,8 +24,6 @@ components:
         - FAILED_TRIALS
         - DEATHS
         - PRESTIGE
-        - STAMPS
-        - EVENT_TOKENS
         - CHESS_WINS
         - CHESS_RATING
         - ARMWRESTLING_WINS

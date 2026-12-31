@@ -4,7 +4,7 @@ import static com.outlasttrialsstats.discordbot.feature.communityevent.Community
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.outlasttrialsstats.backend.api.model.CommunityEventType;
-import com.outlasttrialsstats.backend.api.model.DiscordCommunityEvent;
+import com.outlasttrialsstats.backend.api.model.CommunityEvent;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -16,27 +16,27 @@ class CommunityEventsTest {
 
     @Test
     void selectCurrent_prefersLatestLiveEvent() {
-        DiscordCommunityEvent older = liveEvent("older", 0, null)
+        CommunityEvent older = liveEvent("older", 0, null)
                 .startsAt(Instant.parse("2026-10-01T00:00:00Z").atOffset(ZoneOffset.UTC));
-        DiscordCommunityEvent newer = liveEvent("newer", 0, null);
+        CommunityEvent newer = liveEvent("newer", 0, null);
 
         assertThat(CommunityEvents.selectCurrent(List.of(older, newer), NOW)).contains(newer);
     }
 
     @Test
     void selectCurrent_ignoresCounters() {
-        DiscordCommunityEvent counter = liveEvent("counter", 0, null).type(CommunityEventType.COUNTER);
+        CommunityEvent counter = liveEvent("counter", 0, null).type(CommunityEventType.COUNTER);
 
         assertThat(CommunityEvents.selectCurrent(List.of(counter), NOW)).isEmpty();
     }
 
     @Test
     void selectCurrent_fallsBackToUpcomingThenLastEnded() {
-        DiscordCommunityEvent upcoming = liveEvent("upcoming", 0, null).active(false)
+        CommunityEvent upcoming = liveEvent("upcoming", 0, null).active(false)
                 .startsAt(NOW.plusSeconds(3600).atOffset(ZoneOffset.UTC));
-        DiscordCommunityEvent ended = liveEvent("ended", 0, null).active(false)
+        CommunityEvent ended = liveEvent("ended", 0, null).active(false)
                 .endsAt(NOW.minusSeconds(3600).atOffset(ZoneOffset.UTC));
-        DiscordCommunityEvent endedEarlier = liveEvent("earlier", 0, null).active(false)
+        CommunityEvent endedEarlier = liveEvent("earlier", 0, null).active(false)
                 .endsAt(NOW.minusSeconds(7200).atOffset(ZoneOffset.UTC));
 
         assertThat(CommunityEvents.selectCurrent(List.of(ended, upcoming), NOW)).contains(upcoming);

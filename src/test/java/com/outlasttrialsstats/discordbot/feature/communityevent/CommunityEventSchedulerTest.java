@@ -13,7 +13,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.outlasttrialsstats.backend.api.model.DiscordCommunityEvent;
+import com.outlasttrialsstats.backend.api.model.CommunityEvent;
 import com.outlasttrialsstats.discordbot.entity.CommunityAlertType;
 import com.outlasttrialsstats.discordbot.feature.communityevent.alert.AlertRule;
 import com.outlasttrialsstats.discordbot.feature.communityevent.alert.CommunityAlertEvaluator.AlertProgress;
@@ -163,7 +163,7 @@ class CommunityEventSchedulerTest {
 
     @Test
     void updateMessage_skipsEditWhenNothingChanged() {
-        DiscordCommunityEvent event = liveEvent("e", 1_500, null);
+        CommunityEvent event = liveEvent("e", 1_500, null);
         CommunityEventBinding binding = new CommunityEventBinding(1L, GUILD_ID, null, "e", CHANNEL_ID, "msg-1");
         MessageEmbed embed = mock(MessageEmbed.class, org.mockito.Answers.RETURNS_DEEP_STUBS);
         when(embed.toData().toString()).thenReturn("same");
@@ -187,9 +187,9 @@ class CommunityEventSchedulerTest {
 
     @Test
     void updateMessage_autoFollowSwitchesToNewEvent() {
-        DiscordCommunityEvent newEvent = liveEvent("new", 0, null)
+        CommunityEvent newEvent = liveEvent("new", 0, null)
                 .startsAt(Instant.parse("2026-11-05T00:00:00Z").atOffset(ZoneOffset.UTC));
-        DiscordCommunityEvent oldEvent = liveEvent("old", 4_100, null).active(false)
+        CommunityEvent oldEvent = liveEvent("old", 4_100, null).active(false)
                 .endsAt(Instant.parse("2026-11-04T00:00:00Z").atOffset(ZoneOffset.UTC));
         CommunityEventBinding binding = new CommunityEventBinding(1L, GUILD_ID, null, "old", CHANNEL_ID, "msg-old");
         Message posted = mock(Message.class);
@@ -237,9 +237,9 @@ class CommunityEventSchedulerTest {
 
     @Test
     void isAlertRelevant_liveAndJustEndedEventsOnly() {
-        DiscordCommunityEvent justEnded = liveEvent("e", 1_000, null).active(false)
+        CommunityEvent justEnded = liveEvent("e", 1_000, null).active(false)
                 .endsAt(NOW.minusSeconds(600).atOffset(ZoneOffset.UTC));
-        DiscordCommunityEvent longEnded = liveEvent("e", 1_000, null).active(false)
+        CommunityEvent longEnded = liveEvent("e", 1_000, null).active(false)
                 .endsAt(NOW.minusSeconds(7200).atOffset(ZoneOffset.UTC));
 
         assertThat(CommunityEventScheduler.isAlertRelevant(liveEvent("e", 1_000, null), NOW)).isTrue();

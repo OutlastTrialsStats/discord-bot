@@ -6,7 +6,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.outlasttrialsstats.backend.api.model.DiscordCommunityEvent;
+import com.outlasttrialsstats.backend.api.model.CommunityEvent;
 import com.outlasttrialsstats.backend.api.model.StatisticType;
 import com.outlasttrialsstats.discordbot.entity.CommunityAlertType;
 import com.outlasttrialsstats.discordbot.entity.GuildServer;
@@ -94,7 +94,7 @@ class SetupPanelLayoutTest {
         when(eventSettings.bindings(GUILD_ID)).thenReturn(bindings);
         when(eventSettings.bindingLabel(any(), any())).thenReturn("x".repeat(150));
         when(eventSettings.knownEvents()).thenReturn(IntStream.rangeClosed(1, 40)
-                .mapToObj(i -> new DiscordCommunityEvent().id("event-" + i).name("Event " + i)).toList());
+                .mapToObj(i -> new CommunityEvent().id("event-" + i).name("Event " + i)).toList());
         when(eventSettings.alertChannelId(GUILD_ID)).thenReturn(Optional.of("123456789012345678"));
         Map<CommunityAlertType, AlertRule> rules = new EnumMap<>(CommunityAlertType.class);
         for (CommunityAlertType type : CommunityAlertType.values()) {

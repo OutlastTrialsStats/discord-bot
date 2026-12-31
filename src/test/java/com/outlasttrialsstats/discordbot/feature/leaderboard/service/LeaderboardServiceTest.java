@@ -11,14 +11,18 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.outlasttrialsstats.backend.api.model.DiscordLeaderboardEntry;
-import com.outlasttrialsstats.backend.api.model.DiscordLeaderboardResponse;
+import com.outlasttrialsstats.backend.api.model.LeaderboardEntry;
+import com.outlasttrialsstats.backend.api.model.Leaderboard;
 import com.outlasttrialsstats.backend.api.model.StatisticType;
 import com.outlasttrialsstats.discordbot.entity.LeaderboardChannel;
 import com.outlasttrialsstats.discordbot.repository.LeaderboardChannelRepository;
+import com.outlasttrialsstats.discordbot.shared.LinkedMembers;
 import com.outlasttrialsstats.discordbot.shared.MessageService;
 import com.outlasttrialsstats.discordbot.shared.TOTStatsApiClient;
+import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -32,6 +36,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
@@ -46,6 +51,12 @@ class LeaderboardServiceTest {
     @Mock
     private MessageService messageService;
 
+    @Spy
+    private LinkedMembers linkedMembers;
+
+    @Mock
+    private Clock clock;
+
     @InjectMocks
     private LeaderboardService leaderboardService;
 
@@ -53,6 +64,23 @@ class LeaderboardServiceTest {
     private Guild guild;
 
     private static final String GUILD_ID = "guild-1";
+
+    @Test
+    void fetchLeaderboard_reusesThePageForAWhile() {
+        Instant now = Instant.parse("2027-01-01T12:00:00Z");
+        when(clock.instant()).thenReturn(now);
+        when(apiClient.getLeaderboard(StatisticType.PRESTIGE, 1)).thenReturn(Optional.empty(),
+                Optional.of(createResponse(List.of(), 1, 1, 0)));
+
+        assertThat(leaderboardService.fetchLeaderboard(StatisticType.PRESTIGE, 1)).isEmpty();
+        assertThat(leaderboardService.fetchLeaderboard(StatisticType.PRESTIGE, 1)).isPresent();
+        assertThat(leaderboardService.fetchLeaderboard(StatisticType.PRESTIGE, 1)).isPresent();
+        verify(apiClient, times(2)).getLeaderboard(StatisticType.PRESTIGE, 1);
+
+        when(clock.instant()).thenReturn(now.plus(LeaderboardService.PAGE_MAX_AGE));
+        leaderboardService.fetchLeaderboard(StatisticType.PRESTIGE, 1);
+        verify(apiClient, times(3)).getLeaderboard(StatisticType.PRESTIGE, 1);
+    }
 
     @Test
     void buildLeaderboardEmbed_withEntries_showsFormattedEntries() {
@@ -63,7 +91,7 @@ class LeaderboardServiceTest {
         when(messageService.getMessage(eq(GUILD_ID), eq("leaderboard.entry"), any(), any(), any(), any(), any()))
                 .thenReturn("#1 **Player** — `100`");
 
-        DiscordLeaderboardResponse response = createResponse(
+        Leaderboard response = createResponse(
                 List.of(createEntry("Player", 1, 100)), 1, 1, 1);
 
         MessageEmbed embed = leaderboardService.buildLeaderboardEmbed(
@@ -83,7 +111,7 @@ class LeaderboardServiceTest {
         when(messageService.getMessage(eq(GUILD_ID), eq("leaderboard.empty")))
                 .thenReturn("No entries found.");
 
-        DiscordLeaderboardResponse response = createResponse(List.of(), 1, 1, 0);
+        Leaderboard response = createResponse(List.of(), 1, 1, 0);
 
         MessageEmbed embed = leaderboardService.buildLeaderboardEmbed(
                 GUILD_ID, guild, StatisticType.PRESTIGE, response, true, false, false);
@@ -102,7 +130,7 @@ class LeaderboardServiceTest {
         when(messageService.getMessage(eq(GUILD_ID), eq("leaderboard.footer"), eq(2), eq(5), eq(50)))
                 .thenReturn("Page 2/5 | 50 total entries");
 
-        DiscordLeaderboardResponse response = createResponse(List.of(), 2, 5, 50);
+        Leaderboard response = createResponse(List.of(), 2, 5, 50);
 
         MessageEmbed embed = leaderboardService.buildLeaderboardEmbed(
                 GUILD_ID, guild, StatisticType.PRESTIGE, response, true, true, true);
@@ -122,7 +150,7 @@ class LeaderboardServiceTest {
         when(messageService.getMessage(eq(GUILD_ID), eq("leaderboard.footer"), eq(1), eq(1), eq(0)))
                 .thenReturn("Page 1/1 | 0 total entries");
 
-        DiscordLeaderboardResponse response = createResponse(List.of(), null, null, null);
+        Leaderboard response = createResponse(List.of(), null, null, null);
 
         MessageEmbed embed = leaderboardService.buildLeaderboardEmbed(
                 GUILD_ID, guild, StatisticType.PRESTIGE, response, true, true, true);
@@ -142,8 +170,8 @@ class LeaderboardServiceTest {
                     return "#1 **" + displayName + "** — `100`";
                 });
 
-        DiscordLeaderboardEntry entry = createEntry("ThisIsAVeryLongPlayerNameThatExceeds", 1, 100);
-        DiscordLeaderboardResponse response = createResponse(List.of(entry), 1, 1, 1);
+        LeaderboardEntry entry = createEntry("ThisIsAVeryLongPlayerNameThatExceeds", 1, 100);
+        Leaderboard response = createResponse(List.of(entry), 1, 1, 1);
 
         MessageEmbed embed = leaderboardService.buildLeaderboardEmbed(
                 GUILD_ID, guild, StatisticType.PRESTIGE, response, true, false, false);
@@ -158,9 +186,9 @@ class LeaderboardServiceTest {
         Member member = member("111111111111111111");
         when(task.get()).thenReturn(List.of(member));
 
-        DiscordLeaderboardEntry entry = createEntry("Player", 1, 100);
-        entry.discordUserId("111111111111111111");
-        DiscordLeaderboardResponse response = createResponse(List.of(entry), 1, 1, 1);
+        LeaderboardEntry entry = createEntry("Player", 1, 100);
+        linkedMembers.linked("111111111111111111", entry.getProfileId());
+        Leaderboard response = createResponse(List.of(entry), 1, 1, 1);
 
         MessageEmbed embed = leaderboardService.buildLeaderboardEmbed(
                 GUILD_ID, guild, StatisticType.PRESTIGE, response, true, false, false);
@@ -176,12 +204,12 @@ class LeaderboardServiceTest {
         Member member = member("111111111111111111");
         when(task.get()).thenReturn(List.of(member));
 
-        DiscordLeaderboardEntry inGuild = createEntry("InGuild", 1, 100);
-        inGuild.discordUserId("111111111111111111");
-        DiscordLeaderboardEntry notInGuild = createEntry("NotInGuild", 2, 90);
-        notInGuild.discordUserId("222222222222222222");
-        DiscordLeaderboardEntry noDiscord = createEntry("NoDiscord", 3, 80);
-        DiscordLeaderboardResponse response = createResponse(List.of(inGuild, notInGuild, noDiscord), 1, 1, 3);
+        LeaderboardEntry inGuild = createEntry("InGuild", 1, 100);
+        linkedMembers.linked("111111111111111111", inGuild.getProfileId());
+        LeaderboardEntry notInGuild = createEntry("NotInGuild", 2, 90);
+        linkedMembers.linked("222222222222222222", notInGuild.getProfileId());
+        LeaderboardEntry noDiscord = createEntry("NoDiscord", 3, 80);
+        Leaderboard response = createResponse(List.of(inGuild, notInGuild, noDiscord), 1, 1, 3);
 
         MessageEmbed embed = leaderboardService.buildLeaderboardEmbed(
                 GUILD_ID, guild, StatisticType.PRESTIGE, response, true, false, false);
@@ -204,13 +232,13 @@ class LeaderboardServiceTest {
         Task<List<Member>> task = stubMembersTask();
         when(task.get()).thenReturn(List.of());
 
-        List<DiscordLeaderboardEntry> entries = new ArrayList<>();
+        List<LeaderboardEntry> entries = new ArrayList<>();
         for (int i = 1; i <= LeaderboardService.MEMBER_CHUNK_SIZE + 1; i++) {
-            DiscordLeaderboardEntry entry = createEntry("P" + i, i, 1);
-            entry.discordUserId(String.valueOf(100000000000000000L + i));
+            LeaderboardEntry entry = createEntry("P" + i, i, 1);
+            linkedMembers.linked(String.valueOf(100000000000000000L + i), entry.getProfileId());
             entries.add(entry);
         }
-        DiscordLeaderboardResponse response = createResponse(entries, 1, 1, entries.size());
+        Leaderboard response = createResponse(entries, 1, 1, entries.size());
 
         leaderboardService.buildLeaderboardEmbed(
                 GUILD_ID, guild, StatisticType.PRESTIGE, response, true, false, false);
@@ -225,9 +253,9 @@ class LeaderboardServiceTest {
         when(task.get()).thenThrow(new RuntimeException("timeout"));
         when(guild.getMemberById("111111111111111111")).thenReturn(mock(Member.class));
 
-        DiscordLeaderboardEntry entry = createEntry("Player", 1, 100);
-        entry.discordUserId("111111111111111111");
-        DiscordLeaderboardResponse response = createResponse(List.of(entry), 1, 1, 1);
+        LeaderboardEntry entry = createEntry("Player", 1, 100);
+        linkedMembers.linked("111111111111111111", entry.getProfileId());
+        Leaderboard response = createResponse(List.of(entry), 1, 1, 1);
 
         MessageEmbed embed = leaderboardService.buildLeaderboardEmbed(
                 GUILD_ID, guild, StatisticType.PRESTIGE, response, true, false, false);
@@ -239,9 +267,9 @@ class LeaderboardServiceTest {
     void buildLeaderboardEmbed_invalidDiscordUserId_noLookupAndNoMention() {
         stubMentionMessages();
 
-        DiscordLeaderboardEntry entry = createEntry("Player", 1, 100);
-        entry.discordUserId("discord-123");
-        DiscordLeaderboardResponse response = createResponse(List.of(entry), 1, 1, 1);
+        LeaderboardEntry entry = createEntry("Player", 1, 100);
+        linkedMembers.linked("discord-123", entry.getProfileId());
+        Leaderboard response = createResponse(List.of(entry), 1, 1, 1);
 
         MessageEmbed embed = leaderboardService.buildLeaderboardEmbed(
                 GUILD_ID, guild, StatisticType.PRESTIGE, response, true, false, false);
@@ -254,9 +282,9 @@ class LeaderboardServiceTest {
     void buildLeaderboardEmbed_nullGuild_noMention() {
         stubMentionMessages();
 
-        DiscordLeaderboardEntry entry = createEntry("Player", 1, 100);
-        entry.discordUserId("111111111111111111");
-        DiscordLeaderboardResponse response = createResponse(List.of(entry), 1, 1, 1);
+        LeaderboardEntry entry = createEntry("Player", 1, 100);
+        linkedMembers.linked("111111111111111111", entry.getProfileId());
+        Leaderboard response = createResponse(List.of(entry), 1, 1, 1);
 
         MessageEmbed embed = leaderboardService.buildLeaderboardEmbed(
                 GUILD_ID, null, StatisticType.PRESTIGE, response, true, false, false);
@@ -300,8 +328,8 @@ class LeaderboardServiceTest {
                     return "#1 **" + displayName + "** — `0`";
                 });
 
-        DiscordLeaderboardEntry entry = createEntry(null, 1, 0);
-        DiscordLeaderboardResponse response = createResponse(List.of(entry), 1, 1, 1);
+        LeaderboardEntry entry = createEntry(null, 1, 0);
+        Leaderboard response = createResponse(List.of(entry), 1, 1, 1);
 
         MessageEmbed embed = leaderboardService.buildLeaderboardEmbed(
                 GUILD_ID, guild, StatisticType.PRESTIGE, response, true, false, false);
@@ -321,8 +349,8 @@ class LeaderboardServiceTest {
                     return "#1 **" + displayName + "** — `0`";
                 });
 
-        DiscordLeaderboardEntry entry = createEntry("   ", 1, 0);
-        DiscordLeaderboardResponse response = createResponse(List.of(entry), 1, 1, 1);
+        LeaderboardEntry entry = createEntry("   ", 1, 0);
+        Leaderboard response = createResponse(List.of(entry), 1, 1, 1);
 
         MessageEmbed embed = leaderboardService.buildLeaderboardEmbed(
                 GUILD_ID, guild, StatisticType.PRESTIGE, response, true, false, false);
@@ -342,12 +370,12 @@ class LeaderboardServiceTest {
                     return "#1 **" + displayName + "** — `50`";
                 });
 
-        DiscordLeaderboardEntry entry = new DiscordLeaderboardEntry();
+        LeaderboardEntry entry = new LeaderboardEntry();
         entry.setDisplayName("Player");
-        entry.setRanking(1);
-        entry.setValue(50L);
+        entry.setRank(1);
+        entry.setValue(BigDecimal.valueOf(50));
         // profileId is null — no link should be generated
-        DiscordLeaderboardResponse response = createResponse(List.of(entry), 1, 1, 1);
+        Leaderboard response = createResponse(List.of(entry), 1, 1, 1);
 
         MessageEmbed embed = leaderboardService.buildLeaderboardEmbed(
                 GUILD_ID, guild, StatisticType.PRESTIGE, response, true, false, false);
@@ -371,11 +399,11 @@ class LeaderboardServiceTest {
         when(messageService.getMessage(eq(GUILD_ID), eq("leaderboard.truncated"), any()))
                 .thenAnswer(invocation -> "\u2026 and " + invocation.getArgument(2) + " more");
 
-        List<DiscordLeaderboardEntry> entries = new ArrayList<>();
+        List<LeaderboardEntry> entries = new ArrayList<>();
         for (int i = 1; i <= 50; i++) {
             entries.add(createEntry("[*_~|`\\" + "\uD83D\uDE00".repeat(60) + i, i, i));
         }
-        DiscordLeaderboardResponse response = createResponse(entries, 1, 1, 50);
+        Leaderboard response = createResponse(entries, 1, 1, 50);
 
         MessageEmbed embed = leaderboardService.buildLeaderboardEmbed(
                 GUILD_ID, null, StatisticType.PRESTIGE, response, true, true, true);
@@ -393,11 +421,11 @@ class LeaderboardServiceTest {
         when(messageService.getMessage(eq(GUILD_ID), eq("leaderboard.entry"), any(), any(), any(), any(), any()))
                 .thenReturn("y".repeat(1000));
 
-        List<DiscordLeaderboardEntry> entries = new ArrayList<>();
+        List<LeaderboardEntry> entries = new ArrayList<>();
         for (int i = 1; i <= 10; i++) {
             entries.add(createEntry("P" + i, i, i));
         }
-        DiscordLeaderboardResponse response = createResponse(entries, 1, 1, 10);
+        Leaderboard response = createResponse(entries, 1, 1, 10);
 
         MessageEmbed embed = leaderboardService.buildLeaderboardEmbed(
                 GUILD_ID, null, StatisticType.PRESTIGE, response, false, false, false);
@@ -411,9 +439,9 @@ class LeaderboardServiceTest {
         when(messageService.getMessage(eq(GUILD_ID), eq("leaderboard.entry"), any(), any(), any(), any(), any()))
                 .thenAnswer(invocation -> invocation.getArgument(4).toString());
 
-        DiscordLeaderboardEntry entry = createEntry("\uD83D\uDE00".repeat(25), 1, 1);
+        LeaderboardEntry entry = createEntry("\uD83D\uDE00".repeat(25), 1, 1);
         entry.setProfileId(null);
-        DiscordLeaderboardResponse response = createResponse(List.of(entry), 1, 1, 1);
+        Leaderboard response = createResponse(List.of(entry), 1, 1, 1);
 
         MessageEmbed embed = leaderboardService.buildLeaderboardEmbed(
                 GUILD_ID, null, StatisticType.PRESTIGE, response, false, false, false);
@@ -426,7 +454,7 @@ class LeaderboardServiceTest {
         when(messageService.getMessage(eq(GUILD_ID), eq("leaderboard.entry"), any(), any(), any(), any(), any()))
                 .thenAnswer(invocation -> invocation.getArgument(2) + "|" + invocation.getArgument(3));
 
-        DiscordLeaderboardResponse response = createResponse(
+        Leaderboard response = createResponse(
                 List.of(createEntry("A", 1234, 1), createEntry("B", 99, 1)), 1, 1, 2);
 
         MessageEmbed embed = leaderboardService.buildLeaderboardEmbed(
@@ -539,21 +567,21 @@ class LeaderboardServiceTest {
         verify(leaderboardChannelRepository, never()).findByMessageIdIn(any());
     }
 
-    private DiscordLeaderboardResponse createResponse(List<DiscordLeaderboardEntry> entries,
+    private Leaderboard createResponse(List<LeaderboardEntry> entries,
                                                        Integer currentPage, Integer totalPages, Integer totalResults) {
-        DiscordLeaderboardResponse response = new DiscordLeaderboardResponse();
-        response.setResults(entries);
-        response.setCurrentPage(currentPage);
+        Leaderboard response = new Leaderboard();
+        response.setEntries(entries);
+        response.setPage(currentPage);
         response.setTotalPages(totalPages);
-        response.setTotalResults(totalResults);
+        response.setTotalEntries(totalResults);
         return response;
     }
 
-    private DiscordLeaderboardEntry createEntry(String displayName, int ranking, int value) {
-        DiscordLeaderboardEntry entry = new DiscordLeaderboardEntry();
+    private LeaderboardEntry createEntry(String displayName, int ranking, int value) {
+        LeaderboardEntry entry = new LeaderboardEntry();
         entry.setDisplayName(displayName);
-        entry.setRanking(ranking);
-        entry.setValue((long) value);
+        entry.setRank(ranking);
+        entry.setValue(BigDecimal.valueOf(value));
         entry.setProfileId(UUID.randomUUID());
         return entry;
     }

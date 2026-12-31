@@ -1,6 +1,6 @@
 package com.outlasttrialsstats.discordbot.feature.communityevent.command;
 
-import com.outlasttrialsstats.backend.api.model.DiscordCommunityEvent;
+import com.outlasttrialsstats.backend.api.model.CommunityEvent;
 import com.outlasttrialsstats.discordbot.feature.communityevent.CommunityEventEmbedFactory;
 import com.outlasttrialsstats.discordbot.feature.communityevent.CommunityEvents;
 import com.outlasttrialsstats.discordbot.feature.communityevent.service.CommunityEventService;
@@ -56,12 +56,12 @@ public class CommunityEventCommand {
         event.deferReply(!guildSettings.get(guildId).isUserCommandsVisible()).queue();
         InteractionHook hook = event.getHook();
 
-        Optional<List<DiscordCommunityEvent>> events = service.getEvents();
+        Optional<List<CommunityEvent>> events = service.getEvents();
         if (events.isEmpty()) {
             hook.editOriginal(messageService.getMessage(guildId, "community_event.error")).queue();
             return;
         }
-        Optional<DiscordCommunityEvent> shown = CommunityEvents.resolve(events.get(), eventId, clock.instant());
+        Optional<CommunityEvent> shown = CommunityEvents.resolve(events.get(), eventId, clock.instant());
         if (shown.isEmpty()) {
             hook.editOriginal(eventId == null
                     ? messageService.getMessage(guildId, "setup.community_event.no_event")

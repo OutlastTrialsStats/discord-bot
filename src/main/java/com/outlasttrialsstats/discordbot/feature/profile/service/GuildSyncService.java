@@ -1,19 +1,14 @@
 package com.outlasttrialsstats.discordbot.feature.profile.service;
 
-import com.outlasttrialsstats.backend.api.model.DiscordBulkProfileEntry;
-import com.outlasttrialsstats.backend.api.model.DiscordProfileResponse;
 import com.outlasttrialsstats.discordbot.entity.GuildServer;
 import com.outlasttrialsstats.discordbot.feature.profile.dto.GuildSyncResult;
-import com.outlasttrialsstats.discordbot.feature.profile.dto.RoleAssignmentResult;
 import com.outlasttrialsstats.discordbot.repository.GuildServerRepository;
+import com.outlasttrialsstats.discordbot.shared.LinkedMembers;
+import com.outlasttrialsstats.discordbot.shared.LinkedProfile;
 import com.outlasttrialsstats.discordbot.shared.TOTStatsApiClient;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.dv8tion.jda.api.entities.Guild;
@@ -25,21 +20,12 @@ import org.springframework.stereotype.Service;
 @Slf4j
 public class GuildSyncService {
 
-    static final int BULK_BATCH_SIZE = 100;
-
     private final RoleAssignmentService roleAssignmentService;
     private final TOTStatsApiClient statsApiClient;
     private final GuildServerRepository guildServerRepository;
+    private final LinkedMembers linkedMembers;
 
     private final Set<String> syncsInProgress = ConcurrentHashMap.newKeySet();
-
-    public RoleAssignmentResult syncMember(Guild guild, Member member) {
-        if (member.getUser().isBot()) {
-            return RoleAssignmentResult.notVerified();
-        }
-
-        return roleAssignmentService.assignRoles(guild, member);
-    }
 
     public boolean tryStartGuildSync(String guildId) {
         return syncsInProgress.add(guildId);
@@ -58,32 +44,26 @@ public class GuildSyncService {
         int unchanged = 0;
         int unverified = 0;
         int failed = 0;
-        int failedBatches = 0;
+        boolean complete = true;
         List<String> mappedRoleIds = null;
 
-        for (int i = 0; i < nonBotMembers.size(); i += BULK_BATCH_SIZE) {
-            List<Member> batch = nonBotMembers.subList(i, Math.min(i + BULK_BATCH_SIZE, nonBotMembers.size()));
+        for (int i = 0; i < nonBotMembers.size(); i += TOTStatsApiClient.MAX_BATCH_SIZE) {
+            List<Member> batch = nonBotMembers.subList(i, Math.min(i + TOTStatsApiClient.MAX_BATCH_SIZE, nonBotMembers.size()));
             List<String> discordIds = batch.stream().map(Member::getId).toList();
 
-            var responseOpt = statsApiClient.getBulkProfiles(discordIds);
-            if (responseOpt.isEmpty() || responseOpt.get().getProfiles() == null) {
-                log.warn("Bulk profile lookup failed for {} members in guild {}, skipping batch",
-                        batch.size(), guild.getId());
-                failedBatches++;
-                failed += batch.size();
-                continue;
+            var profiles = statsApiClient.getProfiles(discordIds);
+            if (profiles.isEmpty()) {
+                log.warn("Profile lookup failed in guild {}, stopping the sync",
+                        guild.getId());
+                complete = false;
+                failed = nonBotMembers.size() - updated - unchanged - unverified;
+                break;
             }
 
-            Map<String, DiscordBulkProfileEntry> profilesByDiscordId = responseOpt.get().getProfiles().stream()
-                    .filter(Objects::nonNull)
-                    .filter(entry -> entry.getDiscordUserId() != null)
-                    .collect(Collectors.toMap(DiscordBulkProfileEntry::getDiscordUserId, Function.identity(),
-                            (first, _) -> first));
-
             for (Member member : batch) {
-                var entry = profilesByDiscordId.get(member.getId());
+                LinkedProfile profile = profiles.get().get(member.getId());
                 try {
-                    if (entry == null) {
+                    if (profile == null) {
                         if (mappedRoleIds == null) {
                             mappedRoleIds = roleAssignmentService.getMappedRoleIds(guild.getId());
                         }
@@ -92,7 +72,8 @@ public class GuildSyncService {
                         continue;
                     }
 
-                    var result = roleAssignmentService.assignRolesFromProfile(guild, member, toProfileResponse(entry));
+                    linkedMembers.linked(member.getId(), profile.profileId());
+                    var result = roleAssignmentService.assignRolesFromProfile(guild, member, profile);
                     if (result.hasChanges()) {
                         updated++;
                     } else {
@@ -106,11 +87,11 @@ public class GuildSyncService {
             }
         }
 
-        if (failedBatches == 0) {
+        if (complete) {
             saveVerifiedMemberCount(guild, updated + unchanged);
         } else {
-            log.warn("Not updating verified member count for guild {}: {} batch(es) failed",
-                    guild.getId(), failedBatches);
+            log.warn("Not updating verified member count for guild {}: the sync was stopped",
+                    guild.getId());
         }
 
         log.info("Role sync for guild {}: {} updated, {} unchanged, {} unverified, {} failed",
@@ -127,20 +108,5 @@ public class GuildSyncService {
         } catch (Exception e) {
             log.warn("Failed to save verified member count for guild {}: {}", guild.getId(), e.getMessage());
         }
-    }
-
-    private DiscordProfileResponse toProfileResponse(DiscordBulkProfileEntry entry) {
-        var profile = new DiscordProfileResponse();
-        profile.setProfileId(entry.getProfileId());
-        profile.setDisplayName(entry.getDisplayName());
-        profile.setPrestigeLevel(entry.getPrestigeLevel());
-        profile.setLevel(entry.getLevel());
-        profile.setActiveReagentSkill(entry.getActiveReagentSkill());
-        profile.setInvasionRanking(entry.getInvasionRanking());
-        profile.setTotalInvasionMatchesPlayed(entry.getTotalInvasionMatchesPlayed());
-        profile.setSeasonTotalInvasionPoints(entry.getSeasonTotalInvasionPoints());
-        profile.setPlatformType(entry.getPlatformType());
-        profile.setAccountCreationType(entry.getAccountCreationType());
-        return profile;
     }
 }

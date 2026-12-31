@@ -57,6 +57,7 @@ openApiGenerate {
         "useTags" to "true",
         "useBeanValidation" to "true",
         "openApiNullable" to "false",
+        "containerDefaultToNull" to "true",
         "hideGenerationTimestamp" to "true",
     )
 }

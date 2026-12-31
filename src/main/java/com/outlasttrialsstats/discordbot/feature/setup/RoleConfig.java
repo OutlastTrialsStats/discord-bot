@@ -1,6 +1,5 @@
 package com.outlasttrialsstats.discordbot.feature.setup;
 
-import com.outlasttrialsstats.backend.api.model.AccountCreationType;
 import com.outlasttrialsstats.backend.api.model.ActiveReagentSkillType;
 import com.outlasttrialsstats.backend.api.model.InvasionRanking;
 import com.outlasttrialsstats.backend.api.model.PlatformType;
@@ -80,11 +79,6 @@ public final class RoleConfig {
             PlatformType.PLAYSTATION, new Color(0, 112, 204),
             PlatformType.XBOX, new Color(12, 122, 31),
             PlatformType.EPIC_GAMES, new Color(47, 45, 46)
-    );
-
-    public static final Map<AccountCreationType, String> ACCOUNT_TYPE_NAMES = Map.of(
-            AccountCreationType.CLOSED_BETA_USER, "Closed Beta User",
-            AccountCreationType.EARLY_ACCESS_USER, "Early Access User"
     );
 
     public static String skillName(ActiveReagentSkillType skill) {

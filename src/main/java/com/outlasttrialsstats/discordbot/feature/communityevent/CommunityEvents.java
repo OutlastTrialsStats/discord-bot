@@ -3,7 +3,7 @@ package com.outlasttrialsstats.discordbot.feature.communityevent;
 import com.outlasttrialsstats.backend.api.model.CommunityEventArt;
 import com.outlasttrialsstats.backend.api.model.CommunityEventMilestone;
 import com.outlasttrialsstats.backend.api.model.CommunityEventType;
-import com.outlasttrialsstats.backend.api.model.DiscordCommunityEvent;
+import com.outlasttrialsstats.backend.api.model.CommunityEvent;
 import com.outlasttrialsstats.discordbot.shared.SiteLinks;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -23,17 +23,17 @@ public final class CommunityEvents {
     private CommunityEvents() {
     }
 
-    public static Optional<DiscordCommunityEvent> find(List<DiscordCommunityEvent> events, String eventId) {
+    public static Optional<CommunityEvent> find(List<CommunityEvent> events, String eventId) {
         return events.stream().filter(event -> event.getId().equals(eventId)).findFirst();
     }
 
-    public static Optional<DiscordCommunityEvent> resolve(List<DiscordCommunityEvent> events, String eventId,
+    public static Optional<CommunityEvent> resolve(List<CommunityEvent> events, String eventId,
                                                           Instant now) {
         return eventId == null ? selectCurrent(events, now) : find(events, eventId);
     }
 
-    public static Optional<DiscordCommunityEvent> selectCurrent(List<DiscordCommunityEvent> events, Instant now) {
-        List<DiscordCommunityEvent> timed = events.stream()
+    public static Optional<CommunityEvent> selectCurrent(List<CommunityEvent> events, Instant now) {
+        List<CommunityEvent> timed = events.stream()
                 .filter(event -> event.getType() == CommunityEventType.EVENT)
                 .toList();
         return latest(timed, event -> status(event, now) == Status.LIVE,
@@ -44,13 +44,13 @@ public final class CommunityEvents {
                 .or(() -> latest(timed, event -> event.getEndsAt() != null, event -> instant(event.getEndsAt())));
     }
 
-    private static Optional<DiscordCommunityEvent> latest(List<DiscordCommunityEvent> events,
-                                                          Predicate<DiscordCommunityEvent> filter,
-                                                          Function<DiscordCommunityEvent, Instant> key) {
+    private static Optional<CommunityEvent> latest(List<CommunityEvent> events,
+                                                          Predicate<CommunityEvent> filter,
+                                                          Function<CommunityEvent, Instant> key) {
         return events.stream().filter(filter).max(Comparator.comparing(key));
     }
 
-    public static Status status(DiscordCommunityEvent event, Instant now) {
+    public static Status status(CommunityEvent event, Instant now) {
         if (Boolean.TRUE.equals(event.getActive())) {
             return Status.LIVE;
         }
@@ -58,29 +58,29 @@ public final class CommunityEvents {
         return startsAt != null && startsAt.isAfter(now) ? Status.UPCOMING : Status.ENDED;
     }
 
-    public static int highestReachedIndex(DiscordCommunityEvent event) {
-        int highest = -1;
-        for (CommunityEventMilestone milestone : milestones(event)) {
-            if (Boolean.TRUE.equals(milestone.getReached()) && milestone.getIndex() != null) {
-                highest = Math.max(highest, milestone.getIndex());
+    public static int highestReachedIndex(CommunityEvent event) {
+        List<CommunityEventMilestone> milestones = milestones(event);
+        for (int index = milestones.size() - 1; index >= 0; index--) {
+            if (Boolean.TRUE.equals(milestones.get(index).getReached())) {
+                return index;
             }
         }
-        return highest;
+        return -1;
     }
 
-    public static List<CommunityEventMilestone> milestones(DiscordCommunityEvent event) {
+    public static List<CommunityEventMilestone> milestones(CommunityEvent event) {
         return event.getMilestones() == null ? List.of() : event.getMilestones();
     }
 
-    public static double currentValue(DiscordCommunityEvent event) {
+    public static double currentValue(CommunityEvent event) {
         return event.getCurrentValue() == null ? 0 : event.getCurrentValue();
     }
 
-    public static CommunityEventArt art(DiscordCommunityEvent event) {
+    public static CommunityEventArt art(CommunityEvent event) {
         return event.getArt() == null ? NO_ART : event.getArt();
     }
 
-    public static String eventUrl(DiscordCommunityEvent event) {
+    public static String eventUrl(CommunityEvent event) {
         return SiteLinks.SITE_URL + "/events/" + event.getId();
     }
 

@@ -1,6 +1,6 @@
 package com.outlasttrialsstats.discordbot.feature.communityevent.service;
 
-import com.outlasttrialsstats.backend.api.model.DiscordCommunityEvent;
+import com.outlasttrialsstats.backend.api.model.CommunityEvent;
 import com.outlasttrialsstats.discordbot.entity.CommunityAlertType;
 import com.outlasttrialsstats.discordbot.feature.communityevent.CommunityEventEmbedFactory;
 import com.outlasttrialsstats.discordbot.feature.communityevent.CommunityEventMessagePublisher;
@@ -73,7 +73,7 @@ public class CommunityEventSettings {
                 .toList();
     }
 
-    public List<DiscordCommunityEvent> knownEvents() {
+    public List<CommunityEvent> knownEvents() {
         return service.getCachedEvents();
     }
 
@@ -98,7 +98,7 @@ public class CommunityEventSettings {
 
     private String targetLabel(String guildId, CommunityEventBinding binding) {
         String eventName = CommunityEvents.find(service.getCachedEvents(), binding.shownEventId())
-                .map(DiscordCommunityEvent::getName)
+                .map(CommunityEvent::getName)
                 .orElse(binding.shownEventId());
         return binding.followsCurrentEvent()
                 ? message(guildId, "setup.community_event.status.message_auto") + " · " + eventName

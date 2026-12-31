@@ -1,6 +1,6 @@
 package com.outlasttrialsstats.discordbot.feature.setup.panel;
 
-import com.outlasttrialsstats.backend.api.model.DiscordCommunityEvent;
+import com.outlasttrialsstats.backend.api.model.CommunityEvent;
 import com.outlasttrialsstats.discordbot.entity.CommunityAlertType;
 import com.outlasttrialsstats.discordbot.feature.communityevent.alert.AlertRule;
 import com.outlasttrialsstats.discordbot.feature.communityevent.service.CommunityEventBinding;
@@ -69,8 +69,8 @@ public class EventSection implements PanelSection {
 
     PanelView renderPost(Guild guild, String target, int pageIndex) {
         String guildId = guild.getId();
-        List<DiscordCommunityEvent> events = settings.knownEvents();
-        PanelSupport.Page<DiscordCommunityEvent> page =
+        List<CommunityEvent> events = settings.knownEvents();
+        PanelSupport.Page<CommunityEvent> page =
                 PanelSupport.page(events, pageIndex, SelectMenu.OPTIONS_MAX_AMOUNT - 1);
 
         StringSelectMenu.Builder targets = StringSelectMenu.create(PanelAction.id(ID, "target", page.index()))
@@ -87,7 +87,7 @@ public class EventSection implements PanelSection {
         String selectedName = CURRENT.equals(selected)
                 ? support.message(guildId, "setup.panel.event.current")
                 : events.stream().filter(event -> event.getId().equals(selected))
-                        .map(DiscordCommunityEvent::getName).findFirst().orElse(selected);
+                        .map(CommunityEvent::getName).findFirst().orElse(selected);
 
         String description = support.message(guildId, "setup.panel.event.post_description") + "\n\n"
                 + support.message(guildId, "setup.panel.event.post_selected", selectedName);

@@ -46,15 +46,15 @@ class LeaderboardCategoriesTest {
 
     @Test
     void formatsPlainCountsWithGrouping() {
-        assertThat(LeaderboardCategories.formatValue(StatisticType.PRESTIGE, 1234567)).isEqualTo("1,234,567");
+        assertThat(LeaderboardCategories.formatValue(StatisticType.PRESTIGE, 1234567, null)).isEqualTo("1,234,567");
     }
 
     @Test
     void formatsTimePlayedAsHoursAndMinutes() {
-        assertThat(LeaderboardCategories.formatValue(StatisticType.ESCALATION_TIME_PLAYED, 2_364_724))
+        assertThat(LeaderboardCategories.formatValue(StatisticType.ESCALATION_TIME_PLAYED, 2_364_724, null))
                 .isEqualTo("656h 52m");
-        assertThat(LeaderboardCategories.formatValue(StatisticType.ESCALATION_TIME_PLAYED, 125)).isEqualTo("2m 5s");
-        assertThat(LeaderboardCategories.formatValue(StatisticType.ESCALATION_TIME_PLAYED, 0)).isEqualTo("-");
+        assertThat(LeaderboardCategories.formatValue(StatisticType.ESCALATION_TIME_PLAYED, 125, null)).isEqualTo("2m 5s");
+        assertThat(LeaderboardCategories.formatValue(StatisticType.ESCALATION_TIME_PLAYED, 0, null)).isEqualTo("-");
     }
 
     @Test
@@ -81,12 +81,10 @@ class LeaderboardCategoriesTest {
     }
 
     @Test
-    void decodesTheEscalationRunScore() {
-        long score = 3400L * 4_194_304 + (1_048_576 - 754);
-
-        assertThat(LeaderboardCategories.formatValue(StatisticType.ESCALATION_HIGHEST_TRIAL_REACHED_WITH_TIME, score))
+    void formatsTheEscalationRunWithItsTime() {
+        assertThat(LeaderboardCategories.formatValue(StatisticType.ESCALATION_HIGHEST_TRIAL_REACHED_WITH_TIME, 3400, 754))
                 .isEqualTo("3400 · 12m 34s");
-        assertThat(LeaderboardCategories.formatValue(StatisticType.ESCALATION_HIGHEST_TRIAL_REACHED_WITH_TIME, 0))
+        assertThat(LeaderboardCategories.formatValue(StatisticType.ESCALATION_HIGHEST_TRIAL_REACHED_WITH_TIME, 0, null))
                 .isEqualTo("-");
     }
 }

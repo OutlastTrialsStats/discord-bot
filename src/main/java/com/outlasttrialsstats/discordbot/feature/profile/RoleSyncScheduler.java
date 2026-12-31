@@ -2,7 +2,6 @@ package com.outlasttrialsstats.discordbot.feature.profile;
 
 import com.outlasttrialsstats.discordbot.feature.profile.service.GuildMemberLoader;
 import com.outlasttrialsstats.discordbot.feature.profile.service.GuildSyncService;
-import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.dv8tion.jda.api.JDA;
@@ -19,7 +18,7 @@ public class RoleSyncScheduler {
     private final GuildMemberLoader memberLoader;
     private final GuildSyncService guildSyncService;
 
-    @Scheduled(fixedRate = 1, initialDelay = 1, timeUnit = TimeUnit.HOURS)
+    @Scheduled(fixedRateString = "${totstats.sync.roles-interval}", initialDelayString = "1m")
     public void syncAllGuilds() {
         log.info("Starting scheduled role sync for all guilds");
 

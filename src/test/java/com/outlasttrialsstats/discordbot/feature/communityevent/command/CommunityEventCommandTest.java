@@ -10,7 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.outlasttrialsstats.backend.api.model.DiscordCommunityEvent;
+import com.outlasttrialsstats.backend.api.model.CommunityEvent;
 import com.outlasttrialsstats.discordbot.entity.GuildServer;
 import com.outlasttrialsstats.discordbot.feature.communityevent.CommunityEventEmbedFactory;
 import com.outlasttrialsstats.discordbot.feature.communityevent.CommunityEventTestData;
@@ -86,7 +86,7 @@ class CommunityEventCommandTest {
 
     @Test
     void withoutOption_showsTheCurrentEvent() {
-        DiscordCommunityEvent live = CommunityEventTestData.liveEvent("escape", 1_500, NOW.plusSeconds(3600));
+        CommunityEvent live = CommunityEventTestData.liveEvent("escape", 1_500, NOW.plusSeconds(3600));
         when(service.getEvents()).thenReturn(Optional.of(List.of(live)));
         MessageEmbed embed = mock(MessageEmbed.class);
         when(embedFactory.buildProgressEmbed(GUILD_ID, live, NOW)).thenReturn(embed);
@@ -98,8 +98,8 @@ class CommunityEventCommandTest {
 
     @Test
     void withEventOption_showsThatEvent() {
-        DiscordCommunityEvent live = CommunityEventTestData.liveEvent("escape", 1_500, NOW.plusSeconds(3600));
-        DiscordCommunityEvent other = CommunityEventTestData.liveEvent("characters_released", 10, null);
+        CommunityEvent live = CommunityEventTestData.liveEvent("escape", 1_500, NOW.plusSeconds(3600));
+        CommunityEvent other = CommunityEventTestData.liveEvent("characters_released", 10, null);
         when(service.getEvents()).thenReturn(Optional.of(List.of(live, other)));
         givenOption("characters_released");
         MessageEmbed embed = mock(MessageEmbed.class);

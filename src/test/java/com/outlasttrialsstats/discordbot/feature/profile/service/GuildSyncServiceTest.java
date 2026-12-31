@@ -9,22 +9,24 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.outlasttrialsstats.backend.api.model.DiscordBulkProfileEntry;
-import com.outlasttrialsstats.backend.api.model.DiscordBulkProfileResponse;
-import com.outlasttrialsstats.backend.api.model.DiscordProfileResponse;
+import com.outlasttrialsstats.backend.api.model.DiscordUser;
+import com.outlasttrialsstats.backend.api.model.Player;
 import com.outlasttrialsstats.discordbot.entity.GuildServer;
 import com.outlasttrialsstats.discordbot.feature.profile.dto.GuildSyncResult;
 import com.outlasttrialsstats.discordbot.feature.profile.dto.RoleAssignmentResult;
 import com.outlasttrialsstats.discordbot.repository.GuildServerRepository;
+import com.outlasttrialsstats.discordbot.shared.LinkedMembers;
+import com.outlasttrialsstats.discordbot.shared.LinkedProfile;
 import com.outlasttrialsstats.discordbot.shared.TOTStatsApiClient;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import net.dv8tion.jda.api.entities.Guild;
 import net.dv8tion.jda.api.entities.Member;
 import net.dv8tion.jda.api.entities.User;
@@ -34,6 +36,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
@@ -50,6 +53,9 @@ class GuildSyncServiceTest {
     @Mock
     private GuildServerRepository guildServerRepository;
 
+    @Spy
+    private LinkedMembers linkedMembers;
+
     @InjectMocks
     private GuildSyncService guildSyncService;
 
@@ -59,16 +65,6 @@ class GuildSyncServiceTest {
     @BeforeEach
     void setUp() {
         lenient().when(guild.getId()).thenReturn(GUILD_ID);
-    }
-
-    @Test
-    void syncMember_bot_isSkipped() {
-        var bot = mockMember("bot-1", true);
-
-        var result = guildSyncService.syncMember(guild, bot);
-
-        assertThat(result.verified()).isFalse();
-        verifyNoInteractions(roleAssignmentService);
     }
 
     @Test
@@ -88,7 +84,7 @@ class GuildSyncServiceTest {
         var unchanged = mockMember("user-2", false);
         var unverified = mockMember("user-3", false);
         var throwing = mockMember("user-4", false);
-        when(statsApiClient.getBulkProfiles(anyList())).thenReturn(Optional.of(bulkResponse(
+        when(statsApiClient.getProfiles(anyList())).thenReturn(Optional.of(bulkResponse(
                 entry("user-1"), entry("user-2"), entry("user-4"))));
         when(roleAssignmentService.assignRolesFromProfile(eq(guild), eq(updated), any()))
                 .thenReturn(RoleAssignmentResult.of(List.of("Role"), List.of()));
@@ -106,7 +102,7 @@ class GuildSyncServiceTest {
     @Test
     void syncMembers_apiFails_countsAsFailedAndLeavesRolesUntouched() {
         var member = mockMember("user-1", false);
-        when(statsApiClient.getBulkProfiles(List.of("user-1"))).thenReturn(Optional.empty());
+        when(statsApiClient.getProfiles(List.of("user-1"))).thenReturn(Optional.empty());
 
         var result = guildSyncService.syncMembers(guild, List.of(member));
 
@@ -117,24 +113,12 @@ class GuildSyncServiceTest {
     }
 
     @Test
-    void syncMembers_nullProfileList_isTreatedAsFailure() {
-        var member = mockMember("user-1", false);
-        when(statsApiClient.getBulkProfiles(List.of("user-1")))
-                .thenReturn(Optional.of(new DiscordBulkProfileResponse().profiles(null)));
-
-        var result = guildSyncService.syncMembers(guild, List.of(member));
-
-        assertThat(result.failed()).isEqualTo(1);
-        verify(roleAssignmentService, never()).cleanupUnverifiedMember(any(), any(), any());
-    }
-
-    @Test
     void syncMembers_oneBatchFails_doesNotOverwriteVerifiedCountOrCleanUpFailedBatch() {
         List<Member> members = new ArrayList<>();
-        for (int i = 0; i < 150; i++) {
+        for (int i = 0; i < 75; i++) {
             members.add(mockMember("user-" + i, false));
         }
-        when(statsApiClient.getBulkProfiles(anyList()))
+        when(statsApiClient.getProfiles(anyList()))
                 .thenReturn(Optional.of(bulkResponse(entry("user-0"))))
                 .thenReturn(Optional.empty());
         when(roleAssignmentService.assignRolesFromProfile(any(), any(), any()))
@@ -144,12 +128,12 @@ class GuildSyncServiceTest {
 
         var result = guildSyncService.syncMembers(guild, members);
 
-        // user-1..user-99 are confirmed missing in batch 1; batch 2 (user-100..149) failed entirely
-        assertThat(result).isEqualTo(new GuildSyncResult(0, 1, 99, 50));
-        // the guild's mapped role ids are loaded once and shared by all 99 cleanups
+        // user-1..user-49 are confirmed missing in batch 1; batch 2 (user-50..74) failed entirely
+        assertThat(result).isEqualTo(new GuildSyncResult(0, 1, 49, 25));
+        // the guild's mapped role ids are loaded once and shared by all 49 cleanups
         verify(roleAssignmentService, times(1)).getMappedRoleIds(GUILD_ID);
-        verify(roleAssignmentService, times(99)).cleanupUnverifiedMember(eq(guild), any(), eq(mappedRoleIds));
-        for (int i = 100; i < 150; i++) {
+        verify(roleAssignmentService, times(49)).cleanupUnverifiedMember(eq(guild), any(), eq(mappedRoleIds));
+        for (int i = 50; i < 75; i++) {
             verify(roleAssignmentService, never()).cleanupUnverifiedMember(eq(guild), eq(members.get(i)), any());
         }
         verify(guildServerRepository, never()).save(any());
@@ -158,7 +142,7 @@ class GuildSyncServiceTest {
     @Test
     void syncMembers_allBatchesSucceed_savesVerifiedCount() {
         var member = mockMember("user-1", false);
-        when(statsApiClient.getBulkProfiles(List.of("user-1"))).thenReturn(Optional.of(bulkResponse(entry("user-1"))));
+        when(statsApiClient.getProfiles(List.of("user-1"))).thenReturn(Optional.of(bulkResponse(entry("user-1"))));
         when(roleAssignmentService.assignRolesFromProfile(any(), any(), any()))
                 .thenReturn(RoleAssignmentResult.of(List.of(), List.of()));
         when(guildServerRepository.findById(GUILD_ID)).thenReturn(Optional.empty());
@@ -174,49 +158,42 @@ class GuildSyncServiceTest {
     void syncMembers_verifiedMember_assignsRolesWithMappedProfile() {
         var member = mockMember("user-1", false);
         var entry = entry("user-1");
-        entry.setPrestigeLevel(10);
-        entry.setLevel(50);
-        entry.setDisplayName("Player");
-        when(statsApiClient.getBulkProfiles(List.of("user-1"))).thenReturn(Optional.of(bulkResponse(entry)));
+        entry.getPlayer().setPrestigeLevel(10);
+        entry.getPlayer().setLevel(50);
+        entry.getPlayer().setDisplayName("Player");
+        when(statsApiClient.getProfiles(List.of("user-1"))).thenReturn(Optional.of(bulkResponse(entry)));
         when(roleAssignmentService.assignRolesFromProfile(any(), any(), any()))
                 .thenReturn(RoleAssignmentResult.of(List.of("Prestige"), List.of()));
 
         guildSyncService.syncMembers(guild, List.of(member));
 
-        var profileCaptor = ArgumentCaptor.forClass(DiscordProfileResponse.class);
+        var profileCaptor = ArgumentCaptor.forClass(LinkedProfile.class);
         verify(roleAssignmentService).assignRolesFromProfile(eq(guild), eq(member), profileCaptor.capture());
         var profile = profileCaptor.getValue();
-        assertThat(profile.getPrestigeLevel()).isEqualTo(10);
-        assertThat(profile.getLevel()).isEqualTo(50);
-        assertThat(profile.getDisplayName()).isEqualTo("Player");
+        assertThat(profile.prestigeLevel()).isEqualTo(10);
+        assertThat(profile.level()).isEqualTo(50);
+        assertThat(profile.displayName()).isEqualTo("Player");
     }
 
     @Test
-    void syncMembers_duplicateAndNullIdsInResponse_areTolerated() {
-        var member = mockMember("user-1", false);
-        var first = entry("user-1");
-        first.setLevel(1);
-        var duplicate = entry("user-1");
-        duplicate.setLevel(2);
-        var nullId = entry(null);
-        when(statsApiClient.getBulkProfiles(List.of("user-1")))
-                .thenReturn(Optional.of(bulkResponse(first, nullId, duplicate, null)));
-        when(roleAssignmentService.assignRolesFromProfile(any(), any(), any()))
-                .thenReturn(RoleAssignmentResult.of(List.of(), List.of()));
+    void syncMembers_failedLookup_stopsTheSync() {
+        List<Member> members = new ArrayList<>();
+        for (int i = 0; i < 125; i++) {
+            members.add(mockMember("user-" + i, false));
+        }
+        when(statsApiClient.getProfiles(anyList())).thenReturn(Optional.empty());
 
-        var result = guildSyncService.syncMembers(guild, List.of(member));
+        var result = guildSyncService.syncMembers(guild, members);
 
-        assertThat(result).isEqualTo(new GuildSyncResult(0, 1, 0, 0));
-        var profileCaptor = ArgumentCaptor.forClass(DiscordProfileResponse.class);
-        verify(roleAssignmentService).assignRolesFromProfile(eq(guild), eq(member), profileCaptor.capture());
-        assertThat(profileCaptor.getValue().getLevel()).isEqualTo(1);
+        assertThat(result).isEqualTo(new GuildSyncResult(0, 0, 0, 125));
+        verify(statsApiClient, times(1)).getProfiles(anyList());
     }
 
     @Test
     void syncMembers_botMembers_excludedFromApiCallAndCounts() {
         var bot = mockMember("bot-1", true);
         var human = mockMember("user-1", false);
-        when(statsApiClient.getBulkProfiles(List.of("user-1"))).thenReturn(Optional.of(bulkResponse()));
+        when(statsApiClient.getProfiles(List.of("user-1"))).thenReturn(Optional.of(bulkResponse()));
 
         var result = guildSyncService.syncMembers(guild, List.of(bot, human));
 
@@ -225,20 +202,20 @@ class GuildSyncServiceTest {
     }
 
     @Test
-    void syncMembers_moreThan100Members_batchesRequests() {
+    void syncMembers_moreThanOneBatch_batchesRequests() {
         List<Member> members = new ArrayList<>();
-        for (int i = 0; i < 150; i++) {
+        for (int i = 0; i < 75; i++) {
             members.add(mockMember("user-" + i, false));
         }
-        when(statsApiClient.getBulkProfiles(anyList())).thenReturn(Optional.of(bulkResponse()));
+        when(statsApiClient.getProfiles(anyList())).thenReturn(Optional.of(bulkResponse()));
 
         guildSyncService.syncMembers(guild, members);
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<String>> idsCaptor = ArgumentCaptor.forClass(List.class);
-        verify(statsApiClient, times(2)).getBulkProfiles(idsCaptor.capture());
-        assertThat(idsCaptor.getAllValues().get(0)).hasSize(GuildSyncService.BULK_BATCH_SIZE);
-        assertThat(idsCaptor.getAllValues().get(1)).hasSize(50);
+        verify(statsApiClient, times(2)).getProfiles(idsCaptor.capture());
+        assertThat(idsCaptor.getAllValues().get(0)).hasSize(TOTStatsApiClient.MAX_BATCH_SIZE);
+        assertThat(idsCaptor.getAllValues().get(1)).hasSize(25);
     }
 
     private Member mockMember(String id, boolean isBot) {
@@ -250,16 +227,11 @@ class GuildSyncServiceTest {
         return member;
     }
 
-    private DiscordBulkProfileResponse bulkResponse(DiscordBulkProfileEntry... entries) {
-        var response = new DiscordBulkProfileResponse();
-        response.setProfiles(new ArrayList<>(Arrays.asList(entries)));
-        return response;
+    private Map<String, LinkedProfile> bulkResponse(DiscordUser... entries) {
+        return Arrays.stream(entries).collect(Collectors.toMap(DiscordUser::getDiscordUserId, LinkedProfile::of));
     }
 
-    private DiscordBulkProfileEntry entry(String discordUserId) {
-        var entry = new DiscordBulkProfileEntry();
-        entry.setDiscordUserId(discordUserId);
-        entry.setProfileId(UUID.randomUUID());
-        return entry;
+    private DiscordUser entry(String discordUserId) {
+        return new DiscordUser().discordUserId(discordUserId).player(new Player().profileId(UUID.randomUUID()));
     }
 }

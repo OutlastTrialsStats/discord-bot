@@ -11,7 +11,7 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.outlasttrialsstats.backend.api.model.DiscordLeaderboardResponse;
+import com.outlasttrialsstats.backend.api.model.Leaderboard;
 import com.outlasttrialsstats.backend.api.model.StatisticType;
 import com.outlasttrialsstats.discordbot.feature.leaderboard.service.LeaderboardBinding;
 import com.outlasttrialsstats.discordbot.feature.leaderboard.service.LeaderboardService;
@@ -99,7 +99,7 @@ class LeaderboardSchedulerTest {
         Guild guild = mock(Guild.class);
         when(jda.getChannelById(StandardGuildMessageChannel.class, CHANNEL_ID)).thenReturn(channel);
         when(jda.getGuildById(GUILD_ID)).thenReturn(guild);
-        DiscordLeaderboardResponse response = emptyResponse();
+        Leaderboard response = emptyResponse();
         when(leaderboardService.fetchLeaderboard(eq(StatisticType.PRESTIGE), any(int.class)))
                 .thenReturn(Optional.of(response));
 
@@ -125,7 +125,7 @@ class LeaderboardSchedulerTest {
         Guild guild = mock(Guild.class);
         when(jda.getChannelById(StandardGuildMessageChannel.class, CHANNEL_ID)).thenReturn(channel);
         when(jda.getGuildById(GUILD_ID)).thenReturn(guild);
-        DiscordLeaderboardResponse response = emptyResponse();
+        Leaderboard response = emptyResponse();
         when(leaderboardService.fetchLeaderboard(eq(StatisticType.PRESTIGE), any(int.class)))
                 .thenReturn(Optional.of(response));
 
@@ -249,9 +249,9 @@ class LeaderboardSchedulerTest {
                 messageIds.size());
     }
 
-    private static DiscordLeaderboardResponse emptyResponse() {
-        DiscordLeaderboardResponse response = new DiscordLeaderboardResponse();
-        response.setResults(List.of());
+    private static Leaderboard emptyResponse() {
+        Leaderboard response = new Leaderboard();
+        response.setEntries(List.of());
         return response;
     }
 
@@ -259,7 +259,7 @@ class LeaderboardSchedulerTest {
         Guild guild = mock(Guild.class);
         when(jda.getChannelById(StandardGuildMessageChannel.class, CHANNEL_ID)).thenReturn(channel);
         when(jda.getGuildById(GUILD_ID)).thenReturn(guild);
-        DiscordLeaderboardResponse response = emptyResponse();
+        Leaderboard response = emptyResponse();
         when(leaderboardService.fetchLeaderboard(StatisticType.PRESTIGE, 1)).thenReturn(Optional.of(response));
         MessageEmbed embed = mock(MessageEmbed.class);
         when(leaderboardService.buildLeaderboardEmbed(GUILD_ID, guild, StatisticType.PRESTIGE, response, true, true, false))

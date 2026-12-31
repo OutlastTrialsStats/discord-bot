@@ -1,6 +1,5 @@
 package com.outlasttrialsstats.discordbot.feature.setup.service;
 
-import com.outlasttrialsstats.backend.api.model.AccountCreationType;
 import com.outlasttrialsstats.backend.api.model.ActiveReagentSkillType;
 import com.outlasttrialsstats.backend.api.model.InvasionRanking;
 import com.outlasttrialsstats.backend.api.model.PlatformType;
@@ -104,9 +103,6 @@ public class BasicSetupService {
 
             case PLATFORM -> buildEnumRoleDefs(guildId, RoleCategory.PLATFORM,
                     PlatformType.values(), RoleConfig.PLATFORM_NAMES::get, RoleConfig.PLATFORM_COLORS::get, PlatformType::getValue);
-
-            case ACCOUNT_TYPE -> buildEnumRoleDefs(guildId, RoleCategory.ACCOUNT_TYPE,
-                    AccountCreationType.values(), RoleConfig.ACCOUNT_TYPE_NAMES::get, _ -> null, AccountCreationType::getValue);
 
             case CONNECTED_ACCOUNT -> List.of(new RoleDef(
                     "Account Connected", null, false,

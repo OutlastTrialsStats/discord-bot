@@ -1,6 +1,5 @@
 package com.outlasttrialsstats.discordbot.feature.setup;
 
-import com.outlasttrialsstats.backend.api.model.AccountCreationType;
 import com.outlasttrialsstats.backend.api.model.ActiveReagentSkillType;
 import com.outlasttrialsstats.backend.api.model.InvasionRanking;
 import com.outlasttrialsstats.backend.api.model.PlatformType;
@@ -30,8 +29,6 @@ public record RoleTarget(RoleCategory category, String key, String label, Intege
                     .filter(RoleConfig.INVASION_RANKING_NAMES::containsKey).map(RoleTarget::invasionRanking).toList();
             case PLATFORM -> Arrays.stream(PlatformType.values())
                     .filter(RoleConfig.PLATFORM_NAMES::containsKey).map(RoleTarget::platform).toList();
-            case ACCOUNT_TYPE -> Arrays.stream(AccountCreationType.values())
-                    .filter(RoleConfig.ACCOUNT_TYPE_NAMES::containsKey).map(RoleTarget::accountType).toList();
             case CONNECTED_ACCOUNT -> List.of(connectedAccount());
             default -> List.of();
         };
@@ -95,12 +92,6 @@ public record RoleTarget(RoleCategory category, String key, String label, Intege
     private static RoleTarget platform(PlatformType platform) {
         String name = RoleConfig.PLATFORM_NAMES.get(platform);
         return new RoleTarget(RoleCategory.PLATFORM, platform.getValue(), name, null, platform.getValue(),
-                "setup.role_mapping.success", name, "setup.role_mapping.removed", List.of(name));
-    }
-
-    private static RoleTarget accountType(AccountCreationType type) {
-        String name = RoleConfig.ACCOUNT_TYPE_NAMES.get(type);
-        return new RoleTarget(RoleCategory.ACCOUNT_TYPE, type.getValue(), name, null, type.getValue(),
                 "setup.role_mapping.success", name, "setup.role_mapping.removed", List.of(name));
     }
 

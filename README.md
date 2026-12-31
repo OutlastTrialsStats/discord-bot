@@ -8,7 +8,7 @@ A Discord bot that automatically assigns roles, syncs nicknames, and displays le
 
 ## Features
 
-- **Roles from stats:** assign roles by prestige, level, reagent rig skill, invasion ranking, invasion matches and points, platform, account type or a linked Outlast Trials Stats account
+- **Roles from stats:** assign roles by prestige, level, reagent rig skill, invasion ranking, invasion matches and points, platform or a linked Outlast Trials Stats account
 - **Auto-nicknames:** verified members get their in-game name as server nickname
 - **Leaderboards:** view any stat category with `/leaderboard`, or post auto-updating leaderboards in a channel
 - **Community events:** check the progress with `/event`, post an auto-updating progress message and ping roles when a phase is reached or about to be reached

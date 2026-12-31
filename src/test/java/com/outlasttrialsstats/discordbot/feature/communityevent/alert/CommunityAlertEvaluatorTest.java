@@ -3,7 +3,7 @@ package com.outlasttrialsstats.discordbot.feature.communityevent.alert;
 import static com.outlasttrialsstats.discordbot.feature.communityevent.CommunityEventTestData.liveEvent;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.outlasttrialsstats.backend.api.model.DiscordCommunityEvent;
+import com.outlasttrialsstats.backend.api.model.CommunityEvent;
 import com.outlasttrialsstats.discordbot.entity.CommunityAlertType;
 import com.outlasttrialsstats.discordbot.feature.communityevent.alert.CommunityAlertEvaluator.AlertProgress;
 import com.outlasttrialsstats.discordbot.feature.communityevent.alert.CommunityAlertEvaluator.CommunityAlert;
@@ -49,7 +49,7 @@ class CommunityAlertEvaluatorTest {
 
     @Test
     void etaWithinLeadTime_sendsPreAlertOnce() {
-        DiscordCommunityEvent event = liveEvent("e", 1_900, NOW.plus(Duration.ofMinutes(30)));
+        CommunityEvent event = liveEvent("e", 1_900, NOW.plus(Duration.ofMinutes(30)));
 
         Evaluation first = CommunityAlertEvaluator.evaluate(event, new AlertProgress(0, 0), DEFAULTS, NOW);
         Evaluation second = CommunityAlertEvaluator.evaluate(event, first.progress(), DEFAULTS, NOW.plusSeconds(60));
@@ -124,7 +124,7 @@ class CommunityAlertEvaluatorTest {
 
     @Test
     void justEndedEvent_stillAnnouncesLastPhaseButNoPreAlert() {
-        DiscordCommunityEvent ended = liveEvent("e", 3_100, NOW.plusSeconds(60)).active(false);
+        CommunityEvent ended = liveEvent("e", 3_100, NOW.plusSeconds(60)).active(false);
 
         Evaluation evaluation = CommunityAlertEvaluator.evaluate(ended, new AlertProgress(0, 0), DEFAULTS, NOW);
 

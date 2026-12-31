@@ -1,6 +1,6 @@
 package com.outlasttrialsstats.discordbot.feature.leaderboard.service;
 
-import com.outlasttrialsstats.backend.api.model.DiscordLeaderboardResponse;
+import com.outlasttrialsstats.backend.api.model.Leaderboard;
 import com.outlasttrialsstats.backend.api.model.StatisticType;
 import com.outlasttrialsstats.discordbot.shared.BotChannels;
 import com.outlasttrialsstats.discordbot.shared.MessageCleanup;
@@ -36,7 +36,7 @@ public class LeaderboardSetupService {
         String categoryName = leaderboardService.getCategoryDisplayName(guildId, statisticType);
         int maxPages = Math.max(1, Math.min(MAX_PAGES, pages));
 
-        Optional<DiscordLeaderboardResponse> firstResponse = leaderboardService.fetchLeaderboard(statisticType, 1);
+        Optional<Leaderboard> firstResponse = leaderboardService.fetchLeaderboard(statisticType, 1);
         if (firstResponse.isEmpty()) {
             return messageService.getMessage(guildId, "leaderboard.error");
         }
@@ -49,7 +49,7 @@ public class LeaderboardSetupService {
         Optional<LeaderboardBinding> oldBinding;
         try {
             for (int page = 1; page <= maxPages; page++) {
-                Optional<DiscordLeaderboardResponse> response = page == 1
+                Optional<Leaderboard> response = page == 1
                         ? firstResponse
                         : leaderboardService.fetchLeaderboard(statisticType, page);
                 if (response.isEmpty()) break;

@@ -4,7 +4,7 @@ import com.outlasttrialsstats.backend.api.model.CommunityEventArt;
 import com.outlasttrialsstats.backend.api.model.CommunityEventMilestone;
 import com.outlasttrialsstats.backend.api.model.CommunityEventStep;
 import com.outlasttrialsstats.backend.api.model.CommunityEventType;
-import com.outlasttrialsstats.backend.api.model.DiscordCommunityEvent;
+import com.outlasttrialsstats.backend.api.model.CommunityEvent;
 import com.outlasttrialsstats.discordbot.entity.CommunityAlertType;
 import com.outlasttrialsstats.discordbot.feature.communityevent.CommunityEvents.Status;
 import com.outlasttrialsstats.discordbot.feature.communityevent.alert.CommunityAlertEvaluator.CommunityAlert;
@@ -32,7 +32,7 @@ public class CommunityEventEmbedFactory {
 
     private final MessageService messageService;
 
-    public MessageEmbed buildProgressEmbed(String guildId, DiscordCommunityEvent event, Instant now) {
+    public MessageEmbed buildProgressEmbed(String guildId, CommunityEvent event, Instant now) {
         Render render = new Render(guildId);
         CommunityEventArt art = CommunityEvents.art(event);
         EmbedBuilder embed = baseEmbed(event)
@@ -64,7 +64,7 @@ public class CommunityEventEmbedFactory {
         return embed.build();
     }
 
-    public MessageEmbed buildAlertEmbed(String guildId, DiscordCommunityEvent event, CommunityAlert alert) {
+    public MessageEmbed buildAlertEmbed(String guildId, CommunityEvent event, CommunityAlert alert) {
         Render render = new Render(guildId);
         CommunityEventMilestone milestone = CommunityEvents.milestones(event).get(alert.milestoneIndex());
         String phase = String.valueOf(alert.milestoneIndex() + 1);
@@ -88,13 +88,13 @@ public class CommunityEventEmbedFactory {
         return embed.build();
     }
 
-    private EmbedBuilder baseEmbed(DiscordCommunityEvent event) {
+    private EmbedBuilder baseEmbed(CommunityEvent event) {
         return new EmbedBuilder()
                 .setColor(COLOR)
                 .setTitle(event.getName(), CommunityEvents.eventUrl(event));
     }
 
-    private String statusLine(Render render, DiscordCommunityEvent event, Instant now) {
+    private String statusLine(Render render, CommunityEvent event, Instant now) {
         Status status = CommunityEvents.status(event, now);
         if (status == Status.LIVE) {
             return event.getEndsAt() == null
@@ -111,7 +111,7 @@ public class CommunityEventEmbedFactory {
                 String.valueOf(CommunityEvents.milestones(event).size()));
     }
 
-    private void addPhases(List<String> lines, Render render, DiscordCommunityEvent event) {
+    private void addPhases(List<String> lines, Render render, CommunityEvent event) {
         List<CommunityEventMilestone> milestones = CommunityEvents.milestones(event);
         int reached = CommunityEvents.highestReachedIndex(event);
         int next = reached + 1;
@@ -129,8 +129,8 @@ public class CommunityEventEmbedFactory {
         Instant eta = CommunityEvents.instant(event.getEtaNextMilestone());
         Instant endsAt = CommunityEvents.instant(event.getEndsAt());
         boolean live = Boolean.TRUE.equals(event.getActive());
-        for (CommunityEventMilestone milestone : milestones) {
-            int index = milestone.getIndex();
+        for (int index = 0; index < milestones.size(); index++) {
+            CommunityEventMilestone milestone = milestones.get(index);
             String phase = String.valueOf(index + 1);
             String amount = render.number(milestone.getAmount());
             if (index <= reached) {
@@ -154,7 +154,7 @@ public class CommunityEventEmbedFactory {
         }
     }
 
-    private void addCounter(List<String> lines, Render render, DiscordCommunityEvent event) {
+    private void addCounter(List<String> lines, Render render, CommunityEvent event) {
         if (event.getNextMilestone() != null) {
             long to = event.getNextMilestone();
             long from = event.getStep() == null ? 0 : Math.max(0, to - event.getStep());
